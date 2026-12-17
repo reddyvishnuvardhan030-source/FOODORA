@@ -10,82 +10,81 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import inspect
+from collections import namedtuple
+from importlib import import_module
 
-import jmespath
+_ServiceContext = namedtuple(
+    'ServiceContext',
+    [
+        'service_name',
+        'service_model',
+        'service_waiter_model',
+        'resource_json_definitions',
+    ],
+)
 
-try:
-    from botocore.docs.utils import DocumentModifiedShape  # noqa: F401
-except ImportError:
-    # DocumentModifiedShape was added in botocore 1.43.34. Skip the DynamoDB
-    # docstring customizations with earlier versions.
-    DocumentModifiedShape = None
 
+class ServiceContext(_ServiceContext):
+    """Provides important service-wide, read-only information about a service
 
-def get_resource_ignore_params(params):
-    """Helper method to determine which parameters to ignore for actions
+    :type service_name: str
+    :param service_name: The name of the service
 
-    :returns: A list of the parameter names that does not need to be
-        included in a resource's method call for documentation purposes.
+    :type service_model: :py:class:`botocore.model.ServiceModel`
+    :param service_model: The model of the service.
+
+    :type service_waiter_model: :py:class:`botocore.waiter.WaiterModel` or
+        a waiter model-like object such as
+        :py:class:`boto3.utils.LazyLoadedWaiterModel`
+    :param service_waiter_model: The waiter model of the service.
+
+    :type resource_json_definitions: dict
+    :param resource_json_definitions: The loaded json models of all resource
+        shapes for a service. It is equivalient of loading a
+        ``resource-1.json`` and retrieving the value at the key "resources".
     """
-    ignore_params = []
-    for param in params:
-        result = jmespath.compile(param.target)
-        current = result.parsed
-        # Use JMESPath to find the left most element in the target expression
-        # which will be the parameter to ignore in the action call.
-        while current['children']:
-            current = current['children'][0]
-        # Make sure the parameter we are about to ignore is a field.
-        # If it is not, we should ignore the result to avoid false positives.
-        if current['type'] == 'field':
-            ignore_params.append(current['value'])
-    return ignore_params
+
+    pass
 
 
-def is_resource_action(action_handle):
-    return inspect.isfunction(action_handle)
+def lazy_call(full_name, **kwargs):
+    parent_kwargs = kwargs
+
+    def _handler(**kwargs):
+        module, function_name = full_name.rsplit('.', 1)
+        module = import_module(module)
+        kwargs.update(parent_kwargs)
+        return getattr(module, function_name)(**kwargs)
+
+    return _handler
 
 
-def get_resource_public_actions(resource_class):
-    resource_class_members = inspect.getmembers(resource_class)
-    resource_methods = {}
-    for name, member in resource_class_members:
-        if not name.startswith('_'):
-            if not name[0].isupper():
-                if not name.startswith('wait_until'):
-                    if is_resource_action(member):
-                        resource_methods[name] = member
-    return resource_methods
-
-
-def get_identifier_values_for_example(identifier_names):
-    return ','.join([f'\'{identifier}\'' for identifier in identifier_names])
-
-
-def get_identifier_args_for_signature(identifier_names):
-    return ','.join(identifier_names)
-
-
-def get_identifier_description(resource_name, identifier_name):
-    return (
-        f"The {resource_name}'s {identifier_name} identifier. "
-        f"This **must** be set."
-    )
-
-
-def add_resource_type_overview(
-    section, resource_type, description, intro_link=None
-):
-    section.style.new_line()
-    section.style.h3(resource_type)
-    section.style.new_line()
-    section.style.new_line()
-    section.write(description)
-    section.style.new_line()
-    if intro_link is not None:
-        section.write(
-            f'For more information about {resource_type.lower()} refer to the '
-            f':ref:`Resources Introduction Guide<{intro_link}>`.'
+def inject_attribute(class_attributes, name, value):
+    if name in class_attributes:
+        raise RuntimeError(
+            f'Cannot inject class attribute "{name}", attribute '
+            f'already exists in class dict.'
         )
-        section.style.new_line()
+    else:
+        class_attributes[name] = value
+
+
+class LazyLoadedWaiterModel:
+    """A lazily loaded waiter model
+
+    This does not load the service waiter model until an attempt is made
+    to retrieve the waiter model for a specific waiter. This is helpful
+    in docstring generation where we do not need to actually need to grab
+    the waiter-2.json until it is accessed through a ``get_waiter`` call
+    when the docstring is generated/accessed.
+    """
+
+    def __init__(self, bc_session, service_name, api_version):
+        self._session = bc_session
+        self._service_name = service_name
+        self._api_version = api_version
+
+    def get_waiter(self, waiter_name):
+        return self._session.get_waiter_model(
+            self._service_name, self._api_version
+        ).get_waiter(waiter_name)
