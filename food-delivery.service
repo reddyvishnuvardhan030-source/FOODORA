@@ -1,0 +1,17 @@
+[Unit]
+Description=Savorya Next-Gen Food Delivery Platform (Gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/opt/savorya
+EnvironmentFile=/opt/savorya/.env
+ExecStart=/opt/savorya/.venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8000 --timeout 60 --access-logfile - --error-logfile - run:app
+Restart=always
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

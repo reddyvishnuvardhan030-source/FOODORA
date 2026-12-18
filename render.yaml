@@ -1,0 +1,61 @@
+services:
+  - type: web
+    name: savorya-food-delivery
+    runtime: python
+    plan: starter
+    healthCheckPath: /health
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/render_bootstrap.py && gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60 --access-logfile - --error-logfile - run:app
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "false"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: PREFERRED_URL_SCHEME
+        value: https
+      - key: LOG_LEVEL
+        value: INFO
+      - key: STORAGE_BACKEND
+        value: dynamodb
+      - key: AUTO_CREATE_TABLES
+        value: "true"
+      - key: AWS_REGION
+        value: us-east-1
+      - key: DYNAMODB_TABLE_PREFIX
+        value: SavoryaProd_
+      - key: UPLOAD_FOLDER
+        value: app/static/uploads
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PAYMENT_SIGNING_SECRET
+        generateValue: true
+      - key: PAYMENT_GATEWAY_MODE
+        value: razorpay
+      - key: RAZORPAY_ENABLED
+        value: "false"
+      - key: RAZORPAY_MODE
+        value: test
+      - key: RAZORPAY_ALLOW_LIVE
+        value: "false"
+      - key: RAZORPAY_CURRENCY
+        value: INR
+      - key: SNS_ENABLED
+        value: "false"
+      - key: SNS_TOPIC_ARN
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
