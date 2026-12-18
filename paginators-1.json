@@ -1,154 +1,70 @@
 {
   "pagination": {
-    "ListBackupJobs": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupJobs"
+    "ListBillingViews": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "billingViews"
     },
-    "ListBackupPlanTemplates": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupPlanTemplatesList"
+    "ListSourceViewsForBillingView": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "sourceViews"
     },
-    "ListBackupPlanVersions": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupPlanVersionsList"
+    "GetCreditAllocationHistory": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "creditAllocationHistoryList"
     },
-    "ListBackupPlans": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupPlansList"
+    "ListEnterpriseSupportLinkedAccountCharges": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "linkedAccount"
     },
-    "ListBackupSelections": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupSelectionsList"
+    "ListBillingViewSegments": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "items"
     },
-    "ListBackupVaults": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupVaultList"
+    "ListBusinessSupportAccountCharges": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "accountCharges"
     },
-    "ListCopyJobs": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "CopyJobs"
+    "ListBusinessSupportSubscriptionHistory": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "subscriptionContracts"
     },
-    "ListProtectedResources": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "Results"
+    "ListContracts": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "items"
     },
-    "ListRecoveryPointsByBackupVault": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RecoveryPoints"
+    "ListContractualInvestmentAttestations": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "items"
     },
-    "ListRecoveryPointsByResource": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RecoveryPoints"
+    "ListContractualInvestmentSummaries": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "items"
     },
-    "ListRestoreJobs": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RestoreJobs"
-    },
-    "ListLegalHolds": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "LegalHolds"
-    },
-    "ListRecoveryPointsByLegalHold": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RecoveryPoints"
-    },
-    "ListProtectedResourcesByBackupVault": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "Results"
-    },
-    "ListRestoreJobsByProtectedResource": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RestoreJobs"
-    },
-    "ListRestoreTestingPlans": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RestoreTestingPlans"
-    },
-    "ListRestoreTestingSelections": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RestoreTestingSelections"
-    },
-    "ListIndexedRecoveryPoints": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "IndexedRecoveryPoints"
-    },
-    "ListRestoreAccessBackupVaults": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "RestoreAccessBackupVaults"
-    },
-    "ListTieringConfigurations": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "TieringConfigurations"
-    },
-    "ListScanJobSummaries": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "ScanJobSummaries"
-    },
-    "ListScanJobs": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "ScanJobs"
-    },
-    "ListBackupAccessPoints": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupAccessPoints"
-    },
-    "ListBackupAccessPointsByRecoveryPoint": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupAccessPoints"
-    },
-    "ListBackupAccessPointsByResource": {
-      "input_token": "NextToken",
-      "output_token": "NextToken",
-      "limit_key": "MaxResults",
-      "result_key": "BackupAccessPoints"
+    "ListContractualInvestments": {
+      "input_token": "nextToken",
+      "output_token": "nextToken",
+      "limit_key": "maxResults",
+      "result_key": "items"
     }
   }
 }

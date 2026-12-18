@@ -1,12 +1,13 @@
 {
-  "version": 1.0,
-  "merge": {
-    "pagination": {
-        "ListScanJobSummaries": {
-            "non_aggregate_keys": [
-                "AggregationPeriod"
-                ]
-            }
+    "version": 1.0,
+    "merge": {
+      "pagination": {
+        "GetCreditAllocationHistory": {
+          "non_aggregate_keys": [
+            "partialResults",
+            "failedMonths"
+          ]
         }
+      }
     }
-}
+  }
