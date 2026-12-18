@@ -1,130 +1,154 @@
 {
   "pagination": {
-    "GetEnvironmentsForNetworkConnector": {
+    "ListBackupJobs": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "ConnectorReferences"
+      "result_key": "BackupJobs"
     },
-    "ListAccessControls": {
+    "ListBackupPlanTemplates": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "AccessControls"
+      "result_key": "BackupPlanTemplatesList"
     },
-    "ListAliases": {
+    "ListBackupPlanVersions": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Aliases"
+      "result_key": "BackupPlanVersionsList"
     },
-    "ListApiKeys": {
+    "ListBackupPlans": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "ApiKeys"
+      "result_key": "BackupPlansList"
     },
-    "ListApps": {
+    "ListBackupSelections": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Apps"
+      "result_key": "BackupSelectionsList"
     },
-    "ListBranches": {
+    "ListBackupVaults": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Branches"
+      "result_key": "BackupVaultList"
     },
-    "ListDeploymentsForApp": {
+    "ListCopyJobs": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Deployments"
+      "result_key": "CopyJobs"
     },
-    "ListDeploymentsForEnvironment": {
+    "ListProtectedResources": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Deployments"
+      "result_key": "Results"
     },
-    "ListDomainAssociationsForAccount": {
+    "ListRecoveryPointsByBackupVault": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "DomainAssociations"
+      "result_key": "RecoveryPoints"
     },
-    "ListDomainAssociationsForApp": {
+    "ListRecoveryPointsByResource": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "DomainAssociations"
+      "result_key": "RecoveryPoints"
     },
-    "ListEnvironmentVariables": {
+    "ListRestoreJobs": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "EnvironmentVariables"
+      "result_key": "RestoreJobs"
     },
-    "ListEnvironments": {
+    "ListLegalHolds": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Environments"
+      "result_key": "LegalHolds"
     },
-    "ListGitBranches": {
+    "ListRecoveryPointsByLegalHold": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Branches"
+      "result_key": "RecoveryPoints"
     },
-    "ListGitConnections": {
+    "ListProtectedResourcesByBackupVault": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "GitConnections"
+      "result_key": "Results"
     },
-    "ListIntegrationConfigurations": {
+    "ListRestoreJobsByProtectedResource": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "IntegrationConfigurations"
+      "result_key": "RestoreJobs"
     },
-    "ListIntegrationConnections": {
+    "ListRestoreTestingPlans": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "IntegrationConnections"
+      "result_key": "RestoreTestingPlans"
     },
-    "ListIntegrationTypes": {
+    "ListRestoreTestingSelections": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "IntegrationTypes"
+      "result_key": "RestoreTestingSelections"
     },
-    "ListNetworkConnectors": {
+    "ListIndexedRecoveryPoints": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "NetworkConnectors"
+      "result_key": "IndexedRecoveryPoints"
     },
-    "ListPlanViolations": {
+    "ListRestoreAccessBackupVaults": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Violations"
+      "result_key": "RestoreAccessBackupVaults"
     },
-    "ListRepositories": {
+    "ListTieringConfigurations": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "Repositories"
+      "result_key": "TieringConfigurations"
     },
-    "ListSourceUploads": {
+    "ListScanJobSummaries": {
       "input_token": "NextToken",
       "output_token": "NextToken",
       "limit_key": "MaxResults",
-      "result_key": "SourceUploads"
+      "result_key": "ScanJobSummaries"
+    },
+    "ListScanJobs": {
+      "input_token": "NextToken",
+      "output_token": "NextToken",
+      "limit_key": "MaxResults",
+      "result_key": "ScanJobs"
+    },
+    "ListBackupAccessPoints": {
+      "input_token": "NextToken",
+      "output_token": "NextToken",
+      "limit_key": "MaxResults",
+      "result_key": "BackupAccessPoints"
+    },
+    "ListBackupAccessPointsByRecoveryPoint": {
+      "input_token": "NextToken",
+      "output_token": "NextToken",
+      "limit_key": "MaxResults",
+      "result_key": "BackupAccessPoints"
+    },
+    "ListBackupAccessPointsByResource": {
+      "input_token": "NextToken",
+      "output_token": "NextToken",
+      "limit_key": "MaxResults",
+      "result_key": "BackupAccessPoints"
     }
   }
 }
