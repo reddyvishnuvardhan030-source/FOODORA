@@ -1,12 +1,6 @@
-import argparse
+from __future__ import annotations
 
-from certifi import contents, where
+from .cli import cli_detect
 
-parser = argparse.ArgumentParser()
-parser.add_argument("-c", "--contents", action="store_true")
-args = parser.parse_args()
-
-if args.contents:
-    print(contents())
-else:
-    print(where())
+if __name__ == "__main__":
+    raise SystemExit(cli_detect())
