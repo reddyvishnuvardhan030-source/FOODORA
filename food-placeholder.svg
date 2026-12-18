@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Culinary dish illustration">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff7ed"/>
+      <stop offset="100%" stop-color="#ffedd5"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <circle cx="400" cy="240" r="145" fill="#ffffff" stroke="#fed7aa" stroke-width="10"/>
+  <circle cx="400" cy="240" r="108" fill="#fff7ed" stroke="#fdba74" stroke-width="3" stroke-dasharray="10 8"/>
+  <circle cx="400" cy="240" r="64" fill="url(#plate)" opacity="0.92"/>
+  <path d="M375 240 h50 M400 215 v50" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <text x="400" y="430" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" fill="#9a3412">Savorya Fresh Kitchen</text>
+</svg>
