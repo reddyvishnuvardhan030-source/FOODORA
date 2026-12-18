@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Create Account — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="auth-card row g-0 animate-fade-up">
+        <div class="col-md-5 auth-showcase p-4 p-lg-5 d-none d-md-flex flex-column justify-content-between">
+          <div>
+            <span class="badge bg-warning text-dark fw-semibold mb-3">Join Savorya</span>
+            <h2 class="h3 fw-bold mb-3">Fresh meals, zero friction.</h2>
+            <p class="text-white-50 small">
+              Create your customer profile once to enjoy one-click checkout, real-time tracking, and order notifications.
+            </p>
+          </div>
+          <ul class="list-unstyled small text-white-50 mb-0 d-grid gap-2">
+            <li><i class="bi bi-check2-circle text-success me-2"></i>Saved delivery address &amp; phone</li>
+            <li><i class="bi bi-check2-circle text-success me-2"></i>Full order history &amp; tracking</li>
+            <li><i class="bi bi-check2-circle text-success me-2"></i>Enterprise security &amp; encrypted passwords</li>
+          </ul>
+        </div>
+
+        <div class="col-md-7 p-4 p-lg-5">
+          {% if cart_count > 0 or (next_url and '/checkout' in next_url) %}
+            <div class="alert alert-warning border-0 rounded-4 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <i class="bi bi-bag-check-fill me-1"></i>
+                <strong>{{ cart_count }} item{{ '' if cart_count == 1 else 's' }} waiting in your cart.</strong> Complete registration to go straight to Checkout.
+              </div>
+              <a href="{{ url_for('auth.login', next=next_url or url_for('orders.checkout')) }}" class="btn btn-soft-dark btn-sm px-3">Already Registered? Sign In</a>
+            </div>
+          {% endif %}
+          <h1 class="h3 fw-bold mb-1">Create your account</h1>
+          <p class="text-secondary small mb-4">Start ordering from top local kitchens in under a minute.</p>
+
+          <form method="POST" action="{{ url_for('auth.register', next=next_url) }}" data-loading>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="next" value="{{ next_url }}" />
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label for="full_name" class="form-label fw-semibold small">Full name</label>
+                <input
+                  type="text"
+                  class="form-control form-control-modern"
+                  id="full_name"
+                  name="full_name"
+                  value="{{ form_data.get('full_name', '') }}"
+                  placeholder="Alex Rivera"
+                  minlength="2"
+                  required
+                />
+              </div>
+
+              <div class="col-sm-6">
+                <label for="phone" class="form-label fw-semibold small">Phone number</label>
+                <input
+                  type="tel"
+                  class="form-control form-control-modern"
+                  id="phone"
+                  name="phone"
+                  value="{{ form_data.get('phone', '') }}"
+                  placeholder="+1 555-0148"
+                  required
+                />
+              </div>
+
+              <div class="col-12">
+                <label for="email" class="form-label fw-semibold small">Email address</label>
+                <input
+                  type="email"
+                  class="form-control form-control-modern"
+                  id="email"
+                  name="email"
+                  value="{{ form_data.get('email', '') }}"
+                  placeholder="alex@example.com"
+                  required
+                />
+              </div>
+
+              <div class="col-12">
+                <label for="address" class="form-label fw-semibold small">Default delivery address</label>
+                <input
+                  type="text"
+                  class="form-control form-control-modern"
+                  id="address"
+                  name="address"
+                  value="{{ form_data.get('address', '') }}"
+                  placeholder="221B Oakwood Blvd, Apt 4C"
+                  minlength="5"
+                  required
+                />
+              </div>
+
+              <div class="col-sm-6">
+                <label for="password" class="form-label fw-semibold small">Password</label>
+                <div class="input-group">
+                  <input
+                    type="password"
+                    class="form-control form-control-modern"
+                    id="password"
+                    name="password"
+                    placeholder="Min. 8 characters"
+                    minlength="8"
+                    required
+                  />
+                  <button class="btn btn-outline-secondary rounded-end-3" type="button" data-toggle-password="password" aria-label="Toggle password visibility">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="col-sm-6">
+                <label for="confirm_password" class="form-label fw-semibold small">Confirm password</label>
+                <input
+                  type="password"
+                  class="form-control form-control-modern"
+                  id="confirm_password"
+                  name="confirm_password"
+                  placeholder="Repeat password"
+                  minlength="8"
+                  required
+                />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-brand w-100 py-2 mt-4 mb-3" data-loading-text="Creating account...">
+              Create Account
+            </button>
+          </form>
+
+          <p class="text-center small text-secondary mb-0">
+            Already have an account?
+            <a href="{{ url_for('auth.login', next=next_url) }}" class="fw-semibold text-decoration-none" style="color: var(--brand-primary);">Sign in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

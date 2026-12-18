@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Order History — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Customer Orders</span>
+      <h1 class="h2 fw-bold mb-1">Order History &amp; Tracking</h1>
+      <p class="text-secondary mb-0">Follow active deliveries or review receipts from past orders.</p>
+    </div>
+    <a href="{{ url_for('main.restaurants') }}" class="btn btn-brand px-4">Order Something New</a>
+  </div>
+
+  {% if orders %}
+    <div class="d-grid gap-3">
+      {% for order in orders %}
+        <div class="surface-card surface-card-hover p-4">
+          <div class="row align-items-center gy-3">
+            <div class="col-md-5">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="fw-bold font-display">#{{ order.order_id[:8]|upper }}</span>
+                <span class="status-pill {{ order.status|status_badge }}">{{ order.status }}</span>
+                <span class="status-pill {{ (order.payment_status or 'Pending')|status_badge }}">Pay: {{ order.payment_status or 'Pending' }}</span>
+              </div>
+              <h2 class="h5 fw-bold mb-1">{{ order.restaurant_name }}</h2>
+              <div class="small text-secondary">{{ order.created_at|format_dt }} &middot; {{ order.payment_method }}</div>
+            </div>
+
+            <div class="col-md-4">
+              <div class="small text-secondary mb-1">
+                {% for item in order['items'][:3] %}
+                  {{ item.quantity }}&times; {{ item.name }}{% if not loop.last %}, {% endif %}
+                {% endfor %}
+                {% if order['items']|length > 3 %}
+                  <span class="text-muted">+{{ order['items']|length - 3 }} more</span>
+                {% endif %}
+              </div>
+              <div class="small text-muted text-truncate"><i class="bi bi-geo-alt me-1"></i>{{ order.delivery_address }}</div>
+            </div>
+
+            <div class="col-md-3 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+              <div class="text-md-end me-1">
+                <div class="small text-secondary">Total</div>
+                <div class="h5 fw-bold mb-0">{{ order.total_amount|money(order.currency) }}</div>
+              </div>
+              {% if order.payment_status in ['Paid', 'Refund Pending', 'Refunded'] or (order.payment_method == 'Cash on Delivery' and order.payment_status == 'Pending') %}
+                <a href="{{ url_for('orders.view_receipt', order_id=order.order_id) }}" class="btn btn-outline-primary btn-sm px-2" title="View Receipt">
+                  <i class="bi bi-file-earmark-text"></i>
+                </a>
+                <a href="{{ url_for('orders.download_receipt_pdf', order_id=order.order_id) }}" class="btn btn-outline-secondary btn-sm px-2" title="Download PDF">
+                  <i class="bi bi-download"></i>
+                </a>
+              {% endif %}
+              {% if order.status in ['Pending Payment', 'Payment Failed'] %}
+                <form method="POST" action="{{ url_for('orders.retry_order_payment', order_id=order.order_id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-brand btn-sm px-3 py-2">
+                    <i class="bi bi-credit-card me-1"></i>Pay / Retry
+                  </button>
+                </form>
+              {% endif %}
+              <a href="{{ url_for('orders.track_order', order_id=order.order_id) }}" class="btn btn-soft-dark btn-sm px-3 py-2">
+                Track <i class="bi bi-arrow-right ms-1"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="surface-card p-5 text-center">
+      <div class="display-4 text-muted mb-2"><i class="bi bi-receipt"></i></div>
+      <h2 class="h4 fw-bold mb-2">No orders placed yet</h2>
+      <p class="text-secondary mb-4">Your future meals and live delivery timelines will appear right here.</p>
+      <a href="{{ url_for('main.restaurants') }}" class="btn btn-brand px-4">Explore Restaurants</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

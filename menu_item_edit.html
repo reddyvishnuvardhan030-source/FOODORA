@@ -1,0 +1,82 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Edit {{ item.name }} — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="mb-4">
+  <a href="{{ url_for('admin.menu_items') }}" class="text-decoration-none small fw-semibold text-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back to Menu Items
+  </a>
+  <h1 class="h3 fw-bold mt-2 mb-0">Edit {{ item.name }}</h1>
+</div>
+
+<div class="surface-card p-4" style="max-width: 780px;">
+  <form method="POST" action="{{ url_for('admin.edit_menu_item', item_id=item.item_id) }}" enctype="multipart/form-data" data-loading>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Restaurant</label>
+        <select name="restaurant_id" class="form-select form-control-modern" required>
+          {% for r in restaurants %}
+            <option value="{{ r.restaurant_id }}" {% if r.restaurant_id == item.restaurant_id %}selected{% endif %}>{{ r.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Dish Name</label>
+        <input type="text" name="name" class="form-control form-control-modern" value="{{ item.name }}" required />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Category</label>
+        <select name="category" class="form-select form-control-modern" required>
+          {% for c in categories %}
+            <option value="{{ c }}" {% if c == item.category %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Regular Price ({{ item.currency|currency_sym }})</label>
+        <input type="number" step="0.01" min="0.01" name="price" class="form-control form-control-modern" value="{{ "%.2f"|format(item.price) }}" required />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Discounted Price ({{ item.currency|currency_sym }})</label>
+        <input type="number" step="0.01" min="0.01" name="discounted_price" class="form-control form-control-modern" value="{{ "%.2f"|format(item.discounted_price) if item.discounted_price else '' }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Prep Time (mins)</label>
+        <input type="number" min="3" max="180" name="prep_time_mins" class="form-control form-control-modern" value="{{ item.prep_time_mins or 20 }}" required />
+      </div>
+      <div class="col-md-8 d-flex align-items-end gap-4 pb-2 flex-wrap">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_veg" id="editDishVeg" {% if item.is_veg %}checked{% endif %} />
+          <label class="form-check-label small fw-semibold" for="editDishVeg">Vegetarian</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_available" id="editDishAvail" {% if item.is_available %}checked{% endif %} />
+          <label class="form-check-label small fw-semibold" for="editDishAvail">Available</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_featured" id="editDishFeat" {% if item.is_featured %}checked{% endif %} />
+          <label class="form-check-label small fw-semibold" for="editDishFeat">Featured Dish</label>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Upload New Food Image</label>
+        <input type="file" name="image_file" class="form-control form-control-modern" accept=".png,.jpg,.jpeg,.webp,.gif" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Image URL</label>
+        <input type="text" name="image_url" class="form-control form-control-modern" value="{{ item.image_url }}" />
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Description</label>
+        <textarea name="description" class="form-control form-control-modern" rows="3">{{ item.description }}</textarea>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+      <button type="submit" class="btn btn-brand px-4" data-loading-text="Saving...">Save Changes</button>
+      <a href="{{ url_for('admin.menu_items') }}" class="btn btn-soft-dark px-4">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

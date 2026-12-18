@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% block title %}Savorya — Fresh Chef-Crafted Meals Delivered Fast{% endblock %}
+
+{% block content %}
+<section class="hero-section py-5 py-lg-6">
+  <div class="container py-lg-4">
+    <div class="row align-items-center gy-5">
+      <div class="col-lg-6 animate-fade-up">
+        <span class="hero-badge mb-3">
+          <i class="bi bi-lightning-charge-fill"></i>
+          Next-Gen Cloud Food Delivery
+        </span>
+        <h1 class="display-4 fw-bold lh-sm mb-3 text-dark">
+          Crave-worthy local kitchens, delivered with <span style="color: var(--brand-primary);">precision.</span>
+        </h1>
+        <p class="lead text-secondary mb-4">
+          Discover top-rated neighborhood restaurants, customize your meal in seconds, and track every step from kitchen prep to your doorstep.
+        </p>
+
+        <form action="{{ url_for('main.restaurants') }}" method="get" class="hero-search-shell d-flex align-items-center gap-2 mb-4">
+          <i class="bi bi-search text-muted ms-3 fs-5"></i>
+          <input type="text" name="q" class="form-control bg-transparent" placeholder="Search dishes, cuisines, or favorite kitchens..." aria-label="Search food or restaurants" />
+          <button type="submit" class="btn btn-brand px-4 py-2 text-nowrap">Explore Menu</button>
+        </form>
+
+        <div class="d-flex flex-wrap gap-4 text-secondary small fw-medium">
+          <span><i class="bi bi-shield-check text-success me-1"></i>Secure Checkout</span>
+          <span><i class="bi bi-clock-history text-warning me-1"></i>25-Min Avg Delivery</span>
+          <span><i class="bi bi-bell-fill text-primary me-1"></i>Live Status Alerts</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 animate-fade-up">
+        <div class="hero-visual-card">
+          <img
+            src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80"
+            data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+            alt="Fresh gourmet culinary spread"
+          />
+          <div class="hero-floating-stat d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small text-warning fw-semibold"><i class="bi bi-star-fill me-1"></i>4.9 Rated Platform</div>
+              <div class="fw-bold">Chef-Curated Local Menus</div>
+            </div>
+            <span class="badge rounded-pill text-bg-light px-3 py-2 fw-semibold">
+              <i class="bi bi-hdd-rack me-1 text-primary"></i>{{ backend }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="explore" class="py-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Featured Collections</span>
+        <h2 class="h3 fw-bold mb-0">Curated Food Experiences</h2>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <a href="{{ url_for('main.restaurants', category='Pizza') }}" class="text-decoration-none d-block">
+          <div class="promo-banner">
+            <img
+              src="https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=80"
+              data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+              alt="Artisan wood-fired pizza"
+            />
+            <div class="promo-banner-overlay">
+              <span class="badge bg-warning text-dark align-self-start fw-semibold">Wood-Fired Classics</span>
+              <div>
+                <h3 class="h4 fw-bold mb-1">Artisan Pizzas</h3>
+                <p class="small text-white-50 mb-0">Hand-stretched sourdough crusts &amp; San Marzano tomatoes.</p>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <div class="col-md-4">
+        <a href="{{ url_for('main.restaurants', category='Burgers') }}" class="text-decoration-none d-block">
+          <div class="promo-banner">
+            <img
+              src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80"
+              data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+              alt="Gourmet smash burger"
+            />
+            <div class="promo-banner-overlay">
+              <span class="badge bg-danger align-self-start fw-semibold">Fan Favorites</span>
+              <div>
+                <h3 class="h4 fw-bold mb-1">Gourmet Burgers</h3>
+                <p class="small text-white-50 mb-0">Double-seared patties, brioche buns &amp; house sauces.</p>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <div class="col-md-4">
+        <a href="{{ url_for('main.restaurants', category='Healthy Bowls') }}" class="text-decoration-none d-block">
+          <div class="promo-banner">
+            <img
+              src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80"
+              data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+              alt="Fresh healthy grain bowl"
+            />
+            <div class="promo-banner-overlay">
+              <span class="badge bg-success align-self-start fw-semibold">Fresh &amp; Balanced</span>
+              <div>
+                <h3 class="h4 fw-bold mb-1">Healthy Bowls</h3>
+                <p class="small text-white-50 mb-0">Protein-packed greens, roasted grains &amp; zesty dressings.</p>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="categories" class="py-4">
+  <div class="container">
+    <div class="mb-4">
+      <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Browse By Craving</span>
+      <h2 class="h3 fw-bold mb-0">Popular Food Categories</h2>
+    </div>
+
+    {% set icon_map = {
+      'Breakfast & Tiffins': 'bi-sunrise-fill',
+      'Andhra Specials': 'bi-fire',
+      'Biryani': 'bi-bowl-hot-fill',
+      'South Indian Rice': 'bi-circle-half',
+      'Snacks': 'bi-lightning-charge-fill',
+      'Tamil Nadu Specials': 'bi-award-fill',
+      'Kerala Specials': 'bi-water',
+      'Karnataka Specials': 'bi-compass-fill',
+      'Burgers': 'bi-disc-fill',
+      'Pizza': 'bi-pie-chart-fill',
+      'Indian': 'bi-fire',
+      'Asian': 'bi-bowl-hot-fill',
+      'Healthy Bowls': 'bi-flower1',
+      'Desserts': 'bi-cake2-fill',
+      'Beverages': 'bi-cup-straw',
+      'Sides': 'bi-basket2-fill'
+    } %}
+    <div class="row g-3">
+      {% for cat in food_categories %}
+        <div class="col-6 col-sm-4 col-lg-3">
+          <a href="{{ url_for('main.restaurants', category=cat) }}" class="category-tile">
+            <div class="category-icon-wrap">
+              <i class="bi {{ icon_map.get(cat, 'bi-tag-fill') }}"></i>
+            </div>
+            <div class="fw-semibold">{{ cat }}</div>
+            <div class="small text-muted">Explore dishes</div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if featured_restaurants %}
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Top Rated Partners</span>
+        <h2 class="h3 fw-bold mb-0">Featured Kitchens Near You</h2>
+      </div>
+      <a href="{{ url_for('main.restaurants') }}" class="btn btn-soft-dark btn-sm px-3">View All <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+
+    <div class="row g-4">
+      {% for rest in featured_restaurants %}
+        <div class="col-md-6 col-lg-4">
+          <a href="{{ url_for('main.restaurant_detail', restaurant_id=rest.restaurant_id) }}" class="text-decoration-none text-reset">
+            <div class="surface-card surface-card-hover overflow-hidden h-100 d-flex flex-column">
+              <div class="position-relative">
+                <img
+                  src="{{ rest.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                  data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                  alt="{{ rest.name }}"
+                  class="restaurant-card-img"
+                />
+                <span class="badge bg-white text-dark position-absolute top-0 end-0 m-3 shadow-sm fw-semibold">
+                  <i class="bi bi-star-fill text-warning me-1"></i>{{ "%.1f"|format(rest.rating) }}
+                </span>
+                {% if current_user and current_user.role == 'customer' %}
+                  <button
+                    type="button"
+                    class="favorite-btn position-absolute top-0 start-0 m-3 shadow-sm js-favorite-btn {% if rest.restaurant_id in fav_rests %}is-favorited{% endif %}"
+                    data-kind="restaurant"
+                    data-target-id="{{ rest.restaurant_id }}"
+                    aria-label="Toggle favorite restaurant"
+                  >
+                    <i class="bi {{ 'bi-heart-fill' if rest.restaurant_id in fav_rests else 'bi-heart' }}"></i>
+                  </button>
+                {% endif %}
+              </div>
+              <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge rounded-pill" style="background: var(--brand-primary-soft); color: var(--brand-primary-dark);">{{ rest.cuisine }}</span>
+                    <span class="small text-secondary"><i class="bi bi-clock me-1"></i>{{ rest.delivery_time_mins }} mins</span>
+                  </div>
+                  <h3 class="h5 fw-bold mb-1 mt-2">{{ rest.name }}</h3>
+                  <p class="small text-secondary mb-0">{{ rest.description }}</p>
+                </div>
+              </div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if featured_dishes %}
+<section class="py-4">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Chef Picks</span>
+        <h2 class="h3 fw-bold mb-0">Featured Dishes</h2>
+      </div>
+      <a href="{{ url_for('main.restaurants') }}" class="btn btn-soft-dark btn-sm px-3">Browse Menus</a>
+    </div>
+    <div class="row g-4">
+      {% for dish in featured_dishes %}
+        <div class="col-md-6 col-lg-4">
+          <div class="surface-card surface-card-hover overflow-hidden h-100 d-flex flex-column">
+            <div class="position-relative">
+              <img
+                src="{{ dish.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                alt="{{ dish.name }}"
+                class="dish-card-img"
+              />
+              <span class="badge text-bg-dark position-absolute top-0 end-0 m-3"><i class="bi bi-clock me-1"></i>{{ dish.prep_time_mins or 20 }}m</span>
+              {% if dish.discounted_price %}
+                <span class="badge bg-danger position-absolute bottom-0 start-0 m-3">Special Offer</span>
+              {% endif %}
+            </div>
+            <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="diet-badge {{ 'diet-badge-veg' if dish.is_veg else 'diet-badge-nonveg' }}">{{ 'Veg' if dish.is_veg else 'Non-Veg' }}</span>
+                  <span class="small text-muted">{{ dish.category }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                  <h3 class="h5 fw-bold mb-0">{{ dish.name }}</h3>
+                  {% if dish.review_count and dish.rating %}
+                    <span class="badge text-bg-light border fw-semibold flex-shrink-0">
+                      <i class="bi bi-star-fill text-warning me-1"></i>{{ "%.1f"|format(dish.rating) }} ({{ dish.review_count }})
+                    </span>
+                  {% endif %}
+                </div>
+                {% if dish.restaurant_name %}
+                  <div class="small fw-semibold mb-1" style="color: var(--brand-primary);">{{ dish.restaurant_name }}</div>
+                {% endif %}
+                <p class="small text-secondary mb-3">{{ dish.description }}</p>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                <div>
+                  <span class="h5 fw-bold mb-0">{{ dish.effective_price|money(dish.currency) }}</span>
+                  {% if dish.discounted_price %}
+                    <span class="price-strike ms-1">{{ dish.price|money(dish.currency) }}</span>
+                  {% endif %}
+                </div>
+                <button type="button" class="btn btn-brand btn-sm px-3 js-add-to-cart" data-item-id="{{ dish.item_id }}">
+                  <i class="bi bi-plus-lg me-1"></i>Add to Cart
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section id="how-it-works" class="py-5 my-3">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 620px;">
+      <span class="text-uppercase small fw-bold" style="color: var(--brand-primary); letter-spacing: 0.08em;">Seamless Ordering</span>
+      <h2 class="h3 fw-bold mt-1">From kitchen to doorstep in three clean steps</h2>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="category-icon-wrap mb-3"><i class="bi bi-shop"></i></div>
+          <h3 class="h5 fw-bold">1. Pick Your Kitchen</h3>
+          <p class="text-secondary mb-0">Explore local restaurants by cuisine, rating, and real-time kitchen availability.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="category-icon-wrap mb-3"><i class="bi bi-cart-check"></i></div>
+          <h3 class="h5 fw-bold">2. Customize &amp; Checkout</h3>
+          <p class="text-secondary mb-0">Manage quantities effortlessly in your cart with transparent tax and delivery fees.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="category-icon-wrap mb-3"><i class="bi bi-geo-alt"></i></div>
+          <h3 class="h5 fw-bold">3. Track Every Milestone</h3>
+          <p class="text-secondary mb-0">Follow live order stages from Pending and Preparing through Out for Delivery and Delivered.</p>
+        </div>
+      </div>
+    </div>
+
+    {% if not current_user %}
+      <div class="surface-card p-4 p-lg-5 mt-5 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4" style="background: linear-gradient(120deg, #fff7ed 0%, #ffffff 70%);">
+        <div>
+          <h3 class="h4 fw-bold mb-1">Ready to order smarter?</h3>
+          <p class="text-secondary mb-0">Create a free Savorya customer account to save delivery addresses and track orders live.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-brand px-4 py-2">Get Started</a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-soft-dark px-4 py-2">Sign In</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; Support — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="mb-4">
+    <h1 class="h2 fw-bold mb-1"><i class="bi bi-life-preserver text-primary me-2"></i>Help &amp; Support</h1>
+    <p class="text-secondary small mb-0">Order tracking policies, payment guidelines, and verified Savorya kitchen contact lines.</p>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="surface-card p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3">Frequently Asked Questions</h2>
+        <div class="accordion accordion-flush" id="supportFaqAccordion">
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                How does Live Order Tracking work?
+              </button>
+            </h3>
+            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#supportFaqAccordion">
+              <div class="accordion-body small text-secondary">
+                Once your order is placed, open <strong>Live Order Tracking</strong> from the sidebar or visit your order page to see real-time workflow steps (`Placed` → `Confirmed` → `Preparing` → `Ready for Pickup` → `Partner Assigned` → `Picked Up` → `Out for Delivery` → `Delivered`) along with an interactive OpenStreetMap delivery route, demo courier details, and estimated arrival time.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                When can I cancel an order?
+              </button>
+            </h3>
+            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#supportFaqAccordion">
+              <div class="accordion-body small text-secondary">
+                Orders can be cancelled directly from your Order Tracking page while they are in <strong>Placed</strong>, <strong>Pending Payment</strong>, or <strong>Payment Failed</strong> status before the restaurant confirms kitchen preparation.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                Where do I download payment receipts and PDF invoices?
+              </button>
+            </h3>
+            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#supportFaqAccordion">
+              <div class="accordion-body small text-secondary">
+                Every confirmed Cash on Delivery, Sandbox, or Razorpay-verified order includes a printable HTML receipt and a downloadable PDF receipt accessible from the Order Confirmation page, <a href="{{ url_for('orders.order_history') }}">My Orders</a>, or <a href="{{ url_for('auth.profile') }}#my-payments">My Profile → Payments &amp; Receipts</a>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if recent_orders %}
+        <div class="surface-card p-4">
+          <h2 class="h6 fw-bold mb-3">Quick Help for Your Recent Orders</h2>
+          <div class="d-grid gap-2">
+            {% for o in recent_orders %}
+              <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small">
+                  <strong class="font-monospace">#{{ o.order_id[:8]|upper }}</strong> &middot; {{ o.restaurant_name }}
+                  <span class="status-pill {{ o.status|status_badge }} ms-2">{{ o.status }}</span>
+                </div>
+                <a href="{{ url_for('orders.track_order', order_id=o.order_id) }}" class="btn btn-soft-dark btn-sm">Open Order</a>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+      <div class="surface-card p-4">
+        <h2 class="h5 fw-bold mb-3"><i class="bi bi-telephone-inbound text-primary me-2"></i>Restaurant Contact Directory</h2>
+        <div class="d-grid gap-2">
+          {% for r in restaurants %}
+            <div class="p-3 rounded-4 bg-light d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <div class="fw-bold small">{{ r.name }}</div>
+                <div class="small text-secondary">{{ r.address }}</div>
+              </div>
+              <a href="tel:{{ r.phone }}" class="btn btn-outline-primary btn-sm text-nowrap">
+                <i class="bi bi-telephone me-1"></i>{{ r.phone }}
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

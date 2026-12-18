@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Razorpay Checkout — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row g-4 justify-content-center">
+    <div class="col-lg-5">
+      <div class="surface-card p-4 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 fw-bold mb-0">Order Summary</h2>
+          <span class="badge rounded-pill" style="background: var(--brand-primary-soft); color: var(--brand-primary-dark);">{{ order.restaurant_name }}</span>
+        </div>
+
+        <div class="d-grid gap-2 pb-3 mb-3 border-bottom small">
+          {% for item in order['items'] %}
+            <div class="d-flex justify-content-between gap-2">
+              <span><strong>{{ item.quantity }}&times;</strong> {{ item.name }}</span>
+              <span class="fw-semibold">{{ item.line_total|money(item.currency or order.currency) }}</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Subtotal</span><span>{{ order.subtotal|money(order.currency) }}</span></div>
+        {% if order.discount_amount %}
+          <div class="d-flex justify-content-between small mb-1 text-success"><span>Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span><span>-{{ order.discount_amount|money(order.currency) }}</span></div>
+        {% endif %}
+        <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Delivery Charge</span><span>{{ "FREE" if order.delivery_fee == 0 else order.delivery_fee|money(order.currency) }}</span></div>
+        <div class="d-flex justify-content-between small mb-3"><span class="text-secondary">Tax</span><span>{{ order.tax|money(order.currency) }}</span></div>
+
+        <div class="p-3 rounded-4 bg-light small">
+          <div class="fw-semibold mb-1"><i class="bi bi-geo-alt me-1 text-primary"></i>Delivery To</div>
+          <div>{{ order.customer_name }} &middot; {{ order.customer_phone }}</div>
+          <div class="text-secondary">{{ order.delivery_address }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card p-4 p-lg-5 animate-fade-up">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <span class="badge {% if gateway_mode == 'live' %}text-bg-success{% else %}text-bg-warning{% endif %} fw-semibold px-3 py-2">
+            <i class="bi bi-shield-lock me-1"></i>
+            {% if gateway_mode == 'live' %}
+              RAZORPAY LIVE MODE
+            {% else %}
+              RAZORPAY TEST MODE &middot; NO REAL MONEY
+            {% endif %}
+          </span>
+          <span class="small text-muted">Order #{{ order.order_id[:8]|upper }}</span>
+        </div>
+
+        <h1 class="h3 fw-bold mb-2">Complete Razorpay Payment</h1>
+        <p class="small text-secondary mb-4">
+          Your payment order was created on the Savorya backend. All signatures, payment amounts, and order IDs are verified server-side via the official Razorpay SDK. No card numbers or CVVs are stored on Savorya servers.
+        </p>
+
+        <div class="p-3 rounded-4 bg-light mb-4">
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span class="text-secondary">Selected Option</span>
+            <span class="fw-semibold text-end">{{ payment.payment_method }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span class="text-secondary">Razorpay Order ID</span>
+            <span class="fw-semibold font-monospace text-end text-break">{{ payment.gateway_order_id }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span class="text-secondary">Currency</span>
+            <span class="fw-semibold">{{ payment.currency }}</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top">
+            <span class="fw-bold">Final Payable Amount</span>
+            <span class="h4 fw-bold mb-0" style="color: var(--brand-primary);">{{ currency_symbol|default('$') }}{{ "%.2f"|format(payment.amount) }} <span class="fs-6 text-muted fw-semibold">{{ payment.currency }}</span></span>
+          </div>
+        </div>
+
+        <div id="rzp-status-box" class="alert d-none rounded-4 small mb-3" role="alert"></div>
+
+        <div class="d-grid gap-3">
+          <button type="button" id="rzp-pay-btn" class="btn btn-brand w-100 py-2">
+            <i class="bi bi-credit-card me-1"></i>Pay Now via Razorpay
+          </button>
+
+          <form method="POST" action="{{ url_for('orders.switch_to_cod_route', order_id=order.order_id) }}" data-loading>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-soft-dark w-100 py-2">
+              <i class="bi bi-cash-coin me-1"></i>Switch to Cash on Delivery
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('orders.fail_razorpay_payment_route', payment_id=payment.payment_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="razorpay_order_id" value="{{ payment.gateway_order_id }}" />
+            <input type="hidden" name="error_code" value="USER_CANCELLED" />
+            <input type="hidden" name="cancelled" value="true" />
+            <input type="hidden" name="error_description" value="Customer cancelled Razorpay checkout." />
+            <button type="submit" class="btn btn-outline-secondary w-100 py-2">
+              Cancel Payment &amp; Return to Order
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const payBtn = document.getElementById("rzp-pay-btn");
+    const statusBox = document.getElementById("rzp-status-box");
+    const csrfToken = window.SavoryaUI.getCsrfToken();
+
+    function showStatus(msg, variant) {
+      if (!statusBox) return;
+      statusBox.className = `alert alert-${variant} rounded-4 small mb-3`;
+      statusBox.textContent = msg;
+      statusBox.classList.remove("d-none");
+    }
+
+    async function postCallback(url, payload) {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => ({}));
+      return { ok: resp.ok, status: resp.status, data };
+    }
+
+    if (payBtn) {
+      payBtn.addEventListener("click", () => {
+        if (typeof window.Razorpay === "undefined") {
+          showStatus("Razorpay Checkout script could not load. Please check network connectivity and retry.", "danger");
+          return;
+        }
+        const preferred = {{ preferred_method|tojson }};
+        const options = {
+          key: {{ razorpay_key_id|tojson }},
+          amount: {{ amount_paise }},
+          currency: {{ payment.currency|tojson }},
+          name: "Savorya",
+          description: {{ ("Order #" ~ order.order_id[:8]|upper ~ " - " ~ order.restaurant_name)|tojson }},
+          order_id: {{ payment.gateway_order_id|tojson }},
+          prefill: {
+            name: {{ order.customer_name|tojson }},
+            email: {{ payment.customer_email|tojson }},
+            contact: {{ order.customer_phone|tojson }},
+            ...(preferred ? { method: preferred } : {}),
+          },
+          config: preferred
+            ? {
+                display: {
+                  blocks: {
+                    selected_method: {
+                      name: "Selected Payment Method",
+                      instruments: [{ method: preferred }],
+                    },
+                  },
+                  sequence: ["block.selected_method"],
+                  preferences: { show_default_blocks: true },
+                },
+              }
+            : undefined,
+          notes: {
+            internal_order_id: {{ order.order_id|tojson }},
+          },
+          theme: {
+            color: "#ea580c",
+          },
+          handler: async function (response) {
+            payBtn.disabled = true;
+            showStatus("Verifying Razorpay cryptographic signature on server...", "info");
+            const res = await postCallback(
+              {{ url_for('orders.verify_razorpay_payment_route', payment_id=payment.payment_id)|tojson }},
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }
+            );
+            if (res.ok && res.data.redirect_url) {
+              if (res.data.status === "Pending") {
+                showStatus(res.data.message || "Payment is pending confirmation from Razorpay.", "warning");
+                setTimeout(() => { window.location.href = res.data.redirect_url; }, 1200);
+                return;
+              }
+              window.location.href = res.data.redirect_url;
+            } else {
+              payBtn.disabled = false;
+              showStatus(res.data.error || "Payment verification failed on server.", "danger");
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              showStatus("Razorpay checkout was dismissed before completion. You can retry with Pay Now or switch to Cash on Delivery.", "warning");
+            },
+          },
+        };
+        const rzp = new window.Razorpay(options);
+        rzp.on("payment.failed", async function (resp) {
+          const err = resp.error || {};
+          const res = await postCallback(
+            {{ url_for('orders.fail_razorpay_payment_route', payment_id=payment.payment_id)|tojson }},
+            {
+              razorpay_order_id: (err.metadata && err.metadata.order_id) || {{ payment.gateway_order_id|tojson }},
+              error_code: err.code || "PAYMENT_FAILED",
+              error_description: err.description || "Payment declined by Razorpay.",
+            }
+          );
+          if (res.ok && res.data.redirect_url) {
+            window.location.href = res.data.redirect_url;
+          } else {
+            showStatus(err.description || "Payment failed.", "danger");
+          }
+        });
+        rzp.open();
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "employee/base_employee.html" %}
+{% block title %}Order #{{ order.order_id[:8]|upper }} — Savorya Staff{% endblock %}
+
+{% block employee_content %}
+<div class="mb-4">
+  <a href="{{ url_for('employee.orders') }}" class="text-decoration-none small fw-semibold text-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back to Order Queue
+  </a>
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+    <h1 class="h3 fw-bold mb-0">Order #{{ order.order_id[:8]|upper }}</h1>
+    <span class="status-pill {{ order.status|status_badge }}">{{ order.status }}</span>
+  </div>
+  <p class="text-secondary small mb-0 mt-1">{{ order.restaurant_name }} &middot; Placed {{ order.created_at|format_dt }}</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="surface-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3">Order Items</h2>
+      <div class="d-grid gap-2 small">
+        {% for item in order['items'] %}
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span><strong>{{ item.quantity }}&times;</strong> {{ item.name }}</span>
+            <span class="text-muted">{{ item.line_total|money(item.currency or order.currency) }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="surface-card p-4">
+      <h2 class="h6 fw-bold mb-3">Fulfillment Timeline</h2>
+      <ul class="list-unstyled mb-0 d-grid gap-2 small">
+        {% for entry in order.status_history|reverse %}
+          <li class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-2 border-bottom">
+            <div>
+              <span class="status-pill {{ entry.status|status_badge }} mb-1">{{ entry.status }}</span>
+              <div class="text-secondary">{{ entry.note }}</div>
+              {% if entry.actor_name %}
+                <div class="text-muted">By {{ entry.actor_name }} ({{ entry.actor_role|default('staff') }})</div>
+              {% endif %}
+            </div>
+            <span class="text-muted text-nowrap">{{ entry.timestamp|format_dt }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="surface-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-2">Role Actions ({{ employee.employee_role }})</h2>
+      {% if allowed_statuses %}
+        <form method="POST" action="{{ url_for('employee.update_order_status', order_id=order.order_id) }}" data-loading>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="mb-3">
+            <label for="empStatusSelect" class="form-label small fw-semibold">Update Status To</label>
+            <select id="empStatusSelect" name="status" class="form-select form-control-modern" required>
+              {% for st in allowed_statuses %}
+                <option value="{{ st }}">{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Shift Note <span class="text-muted fw-normal">(optional)</span></label>
+            <input type="text" name="note" class="form-control form-control-modern" placeholder="Kitchen / courier update..." />
+          </div>
+          <button type="submit" class="btn btn-brand w-100 py-2" data-loading-text="Updating...">Apply Status Update</button>
+        </form>
+      {% else %}
+        <div class="alert alert-light border small mb-0">
+          No further status transitions are permitted for your role ({{ employee.employee_role }}) while this order is <strong>{{ order.status }}</strong>.
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="surface-card p-4">
+      <h2 class="h6 fw-bold mb-3">Delivery Contact</h2>
+      <dl class="row small mb-0 gy-2">
+        <dt class="col-sm-4 text-secondary">Customer</dt>
+        <dd class="col-sm-8 mb-0">{{ order.customer_name }}</dd>
+        <dt class="col-sm-4 text-secondary">Phone</dt>
+        <dd class="col-sm-8 mb-0">{{ order.customer_phone }}</dd>
+        <dt class="col-sm-4 text-secondary">Address</dt>
+        <dd class="col-sm-8 mb-0">{{ order.delivery_address }}</dd>
+        <dt class="col-sm-4 text-secondary">Payment</dt>
+        <dd class="col-sm-8 mb-0">{{ order.payment_method }} ({{ order.payment_status }})</dd>
+        {% if tracking and tracking.delivery_partner %}
+          <dt class="col-sm-4 text-secondary">Demo Courier</dt>
+          <dd class="col-sm-8 mb-0">{{ tracking.delivery_partner.name }} &middot; {{ tracking.delivery_partner.vehicle_number }}</dd>
+        {% endif %}
+        {% if tracking and tracking.route %}
+          <dt class="col-sm-4 text-secondary">Route / ETA</dt>
+          <dd class="col-sm-8 mb-0">{{ tracking.route.distance_remaining_km }} km &middot; {{ tracking.route.eta_minutes }} mins</dd>
+        {% endif %}
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

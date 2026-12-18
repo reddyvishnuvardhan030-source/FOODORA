@@ -1,0 +1,90 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Edit Employee — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Edit Employee: {{ employee.full_name }}</h1>
+    <p class="text-secondary small mb-0">Update staff badge ID, assigned restaurant, fulfillment role, or reset password.</p>
+  </div>
+  <a href="{{ url_for('admin.employees') }}" class="btn btn-soft-dark btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Employees
+  </a>
+</div>
+
+<div class="surface-card p-4">
+  <form method="POST" action="{{ url_for('admin.edit_employee', user_id=employee.user_id) }}" enctype="multipart/form-data" class="row g-3" data-loading>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Full Name</label>
+      <input type="text" name="full_name" value="{{ employee.full_name }}" class="form-control form-control-modern" required />
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Email Address (Login ID)</label>
+      <input type="email" value="{{ employee.email }}" class="form-control form-control-modern bg-light" disabled />
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Phone</label>
+      <input type="text" name="phone" value="{{ employee.phone }}" class="form-control form-control-modern" required />
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Employee ID</label>
+      <input type="text" name="employee_id" value="{{ employee.employee_id }}" class="form-control form-control-modern" required />
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Role</label>
+      <select name="employee_role" class="form-select form-control-modern" required>
+        {% for rname in employee_roles %}
+          <option value="{{ rname }}" {% if employee.employee_role == rname %}selected{% endif %}>{{ rname }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Assigned Restaurant Scope</label>
+      <select name="assigned_restaurant_id" class="form-select form-control-modern">
+        <option value="">All Restaurants (Platform-Wide)</option>
+        {% for rest in restaurants %}
+          <option value="{{ rest.restaurant_id }}" {% if employee.assigned_restaurant_id == rest.restaurant_id %}selected{% endif %}>{{ rest.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Reset Password (Optional)</label>
+      <input type="password" name="new_password" class="form-control form-control-modern" minlength="8" placeholder="Leave blank to keep current password" />
+    </div>
+
+    <div class="col-12">
+      <label class="form-label small fw-semibold">Responsibilities</label>
+      <input type="text" name="responsibilities" value="{{ employee.responsibilities or '' }}" class="form-control form-control-modern" />
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Profile Photo URL</label>
+      <input type="text" name="profile_photo_url" value="{{ employee.profile_photo_url or '' }}" class="form-control form-control-modern" />
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Upload New Profile Photo</label>
+      <input type="file" name="profile_photo_file" accept="image/*" class="form-control form-control-modern" />
+    </div>
+
+    <div class="col-12">
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="empEditActive" name="is_active" {% if employee.is_active %}checked{% endif %} />
+        <label class="form-check-label small fw-semibold" for="empEditActive">Employee account active</label>
+      </div>
+    </div>
+
+    <div class="col-12 pt-2">
+      <button type="submit" class="btn btn-brand px-4">Save Employee Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

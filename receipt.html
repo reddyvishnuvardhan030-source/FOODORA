@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ (payment.receipt_number if payment else order.receipt_number) or ('#' ~ order.order_id[:8]|upper) }} — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex justify-content-between align-items-center mb-4 no-print flex-wrap gap-2">
+    <a href="{{ url_for('orders.track_order', order_id=order.order_id) }}" class="text-decoration-none small fw-semibold text-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Back to Order
+    </a>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-soft-dark btn-sm px-3" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i>Print Receipt
+      </button>
+      <a href="{{ url_for('orders.download_receipt_pdf', order_id=order.order_id) }}" class="btn btn-brand btn-sm px-3">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+      </a>
+    </div>
+  </div>
+
+  <div class="surface-card p-4 p-lg-5 mx-auto" style="max-width: 820px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-4 pb-4 mb-4 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        {% if restaurant and restaurant.logo_url %}
+          <img src="{{ restaurant.logo_url }}" alt="{{ order.restaurant_name }}" style="width: 56px; height: 56px; border-radius: 14px; object-fit: cover;" />
+        {% else %}
+          <span class="navbar-brand-mark" style="width: 52px; height: 52px; font-size: 1.4rem;"><i class="bi bi-fire"></i></span>
+        {% endif %}
+        <div>
+          <h1 class="h4 fw-bold mb-0">{{ restaurant.name if restaurant else order.restaurant_name }}</h1>
+          <div class="small text-secondary">{{ restaurant.address if restaurant else '' }}</div>
+          <div class="small text-secondary">{{ restaurant.phone if restaurant else '' }}</div>
+        </div>
+      </div>
+
+      <div class="text-md-end">
+        <div class="text-uppercase small fw-bold text-primary">Official Tax Receipt</div>
+        <div class="h5 fw-bold mb-1">{{ (payment.receipt_number if payment else order.receipt_number) or ('RCP-' ~ order.order_id[:8]|upper) }}</div>
+        <div class="small text-secondary">Order ID: {{ order.order_id }}</div>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4 small">
+      <div class="col-md-6">
+        <div class="text-uppercase fw-bold text-muted mb-1">Billed &amp; Delivered To</div>
+        <div class="fw-bold">{{ order.customer_name }}</div>
+        <div class="text-secondary">{{ order.delivery_address }}</div>
+        <div class="text-secondary">{{ order.customer_phone }}</div>
+      </div>
+      <div class="col-md-6 text-md-end">
+        {% set pay_curr = payment.currency if payment and payment.currency else (order.currency if order and order.currency else 'USD') %}
+        {% set curr_sym = '₹' if pay_curr == 'INR' else ('$' if pay_curr == 'USD' else pay_curr ~ ' ') %}
+        <div class="text-uppercase fw-bold text-muted mb-1">Payment Details</div>
+        <div><strong>Method:</strong> {{ order.payment_method }}</div>
+        {% if payment %}
+          <div>
+            <strong>Gateway:</strong>
+            {% if payment.gateway_provider == 'razorpay' %}
+              Razorpay ({{ payment.gateway_mode|default('test')|upper }} &middot; {{ pay_curr }})
+            {% elif payment.gateway_provider == 'sandbox' %}
+              HMAC Sandbox (Mock Test)
+            {% else %}
+              Cash on Delivery
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if payment and payment.gateway_order_id %}
+          <div><strong>Gateway Order:</strong> <span class="font-monospace">{{ payment.gateway_order_id }}</span></div>
+        {% endif %}
+        <div><strong>Transaction Ref:</strong> {{ (payment.gateway_tx_ref if payment else order.transaction_id) or 'Pending Collection' }}</div>
+        {% if payment and payment.refund_reference %}
+          <div class="text-danger"><strong>Refund Ref:</strong> <span class="font-monospace">{{ payment.refund_reference }}</span></div>
+        {% endif %}
+        <div><strong>Date:</strong> {{ ((payment.verified_at if payment and payment.verified_at else order.created_at))|format_dt }}</div>
+        <div class="mt-1">
+          <span class="status-pill {{ (payment.status if payment else order.payment_status)|status_badge }}">
+            {{ payment.status if payment else order.payment_status }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+      <table class="table align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Item</th>
+            <th class="text-center">Qty</th>
+            <th class="text-end">Unit Price</th>
+            <th class="text-end">Line Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in order['items'] %}
+            <tr>
+              <td class="fw-semibold">{{ item.name }}</td>
+              <td class="text-center">{{ item.quantity }}</td>
+              <td class="text-end">{{ curr_sym }}{{ "%.2f"|format(item.unit_price) }}</td>
+              <td class="text-end fw-semibold">{{ curr_sym }}{{ "%.2f"|format(item.line_total) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row justify-content-end">
+      <div class="col-md-6">
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-secondary">Subtotal</span>
+          <span>{{ curr_sym }}{{ "%.2f"|format(order.subtotal) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2 text-success">
+          <span>Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span>
+          <span>-{{ curr_sym }}{{ "%.2f"|format(order.discount_amount) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-secondary">Delivery Fee</span>
+          <span>{{ "FREE" if order.delivery_fee == 0 else curr_sym ~ "%.2f"|format(order.delivery_fee) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-3">
+          <span class="text-secondary">Tax</span>
+          <span>{{ curr_sym }}{{ "%.2f"|format(order.tax) }}</span>
+        </div>
+        <div class="d-flex justify-content-between border-top pt-3">
+          <span class="fw-bold h5 mb-0">{{ 'Amount Due on Delivery' if (payment.status if payment else order.payment_status) == 'Pending' else 'Final Amount Paid' }}</span>
+          <span class="fw-bold h4 mb-0" style="color: var(--brand-primary);">{{ curr_sym }}{{ "%.2f"|format(order.total_amount) }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "employee/base_employee.html" %}
+{% block title %}Work Dashboard — Savorya Staff{% endblock %}
+
+{% block employee_content %}
+<div class="surface-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-4">
+  <div class="d-flex align-items-center gap-3">
+    {% if employee.profile_photo_url %}
+      <img src="{{ employee.profile_photo_url }}" data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}" alt="{{ employee.full_name }}" class="avatar-circle" />
+    {% else %}
+      <div class="avatar-initials">{{ employee.full_name[:1]|upper }}</div>
+    {% endif %}
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <span class="badge text-bg-dark">{{ employee.employee_id }}</span>
+        <span class="badge bg-info-subtle text-info-emphasis">{{ employee.employee_role }}</span>
+        {% if assigned_restaurant %}
+          <span class="badge text-bg-light border"><i class="bi bi-shop me-1"></i>{{ assigned_restaurant.name }}</span>
+        {% else %}
+          <span class="badge text-bg-light border">All Kitchens</span>
+        {% endif %}
+      </div>
+      <h1 class="h4 fw-bold mb-0">{{ employee.full_name }}</h1>
+      <div class="small text-secondary">{{ employee.responsibilities or 'Standard fulfillment duties' }}</div>
+    </div>
+  </div>
+  <a href="{{ url_for('employee.orders') }}" class="btn btn-brand btn-sm px-3">Open Order Queue</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="kpi-card">
+      <div class="small text-secondary">Authorized Orders</div>
+      <div class="h3 fw-bold mt-1 mb-0">{{ total_authorized }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="kpi-card">
+      <div class="small text-secondary">Active Pipeline</div>
+      <div class="h3 fw-bold mt-1 mb-0 text-primary">{{ active_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="kpi-card">
+      <div class="small text-secondary">Delivered</div>
+      <div class="h3 fw-bold mt-1 mb-0 text-success">{{ completed_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="surface-card p-4">
+  <h2 class="h6 fw-bold mb-3">Recent Authorized Orders</h2>
+  {% if orders %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Restaurant</th>
+            <th>Status</th>
+            <th>Placed</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td class="fw-bold">#{{ o.order_id[:8]|upper }}</td>
+              <td>{{ o.customer_name }}</td>
+              <td>{{ o.restaurant_name }}</td>
+              <td><span class="status-pill {{ o.status|status_badge }}">{{ o.status }}</span></td>
+              <td class="text-muted">{{ o.created_at|format_dt }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('employee.order_detail', order_id=o.order_id) }}" class="btn btn-brand btn-sm">Work Order</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No authorized orders in your queue yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "employee/base_employee.html" %}
+{% block title %}Assigned Orders — Savorya Staff{% endblock %}
+
+{% block employee_content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold mb-1">Authorized Order Queue</h1>
+  <p class="text-secondary small mb-0">Showing orders scoped to your restaurant assignment and role ({{ employee.employee_role }}).</p>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('employee.orders') }}" class="filter-pill {% if not active_status %}active{% endif %}">All</a>
+  {% for st in statuses %}
+    <a href="{{ url_for('employee.orders', status=st) }}" class="filter-pill {% if active_status == st %}active{% endif %}">{{ st }}</a>
+  {% endfor %}
+</div>
+
+<div class="surface-card p-4">
+  {% if orders %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Restaurant</th>
+            <th>Items</th>
+            <th>Status</th>
+            <th>Placed</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td class="fw-bold">#{{ o.order_id[:8]|upper }}</td>
+              <td>{{ o.customer_name }}<div class="text-muted">{{ o.customer_phone }}</div></td>
+              <td>{{ o.restaurant_name }}</td>
+              <td>{{ o['items']|sum(attribute='quantity') }} item(s)</td>
+              <td><span class="status-pill {{ o.status|status_badge }}">{{ o.status }}</span></td>
+              <td class="text-muted">{{ o.created_at|format_dt }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('employee.order_detail', order_id=o.order_id) }}" class="btn btn-brand btn-sm">Open</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No matching orders found.</p>
+  {% endif %}
+</div>
+{% endblock %}

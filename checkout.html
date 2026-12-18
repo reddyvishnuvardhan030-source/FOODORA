@@ -1,0 +1,669 @@
+{% extends "base.html" %}
+{% block title %}Checkout &amp; Order Summary — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5" id="checkout-page-root" data-currency="{{ cart.currency|default('USD') }}">
+  <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <a href="{{ url_for('cart.view_cart') }}" class="text-decoration-none small fw-semibold text-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Cart
+      </a>
+      <h1 class="h2 fw-bold mt-2 mb-1">Checkout &amp; Delivery Details</h1>
+      <p class="text-secondary mb-0">Review your dishes, select or manage a delivery address, and choose a payment option for {{ cart.restaurant.name }}.</p>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-main-form" data-loading>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="checkout_token" value="{{ checkout_token }}" />
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="surface-card p-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0"><i class="bi bi-geo-alt-fill text-primary me-2"></i>Delivery Details &amp; Saved Addresses</h2>
+            <button type="button" class="btn btn-soft-dark btn-sm" id="toggle-checkout-add-addr">
+              <i class="bi bi-plus-lg me-1"></i>Add New Address
+            </button>
+          </div>
+
+          <div id="checkout-saved-addresses-wrap" class="{% if not saved_addresses %}d-none{% endif %} mb-3">
+            <div class="small fw-semibold text-secondary mb-2">Saved Delivery Addresses:</div>
+            <div class="d-grid gap-2" id="checkout-saved-addresses-list">
+              {% for addr in saved_addresses %}
+                <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 checkout-addr-card {% if addr.address == form_data.delivery_address %}border-primary bg-light{% endif %}" data-address-id="{{ addr.address_id }}">
+                  <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      <span class="fw-bold small">{{ addr.label }}</span>
+                      {% if addr.is_default %}
+                        <span class="badge text-bg-success">Default</span>
+                      {% endif %}
+                    </div>
+                    <div class="small text-secondary text-break addr-text">{{ addr.address }}</div>
+                  </div>
+                  <div class="d-flex gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      class="btn btn-brand btn-sm js-select-saved-address"
+                      data-address="{{ addr.address }}"
+                    >
+                      Use Address
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm js-open-edit-address"
+                      data-address-id="{{ addr.address_id }}"
+                      data-label="{{ addr.label }}"
+                      data-address="{{ addr.address }}"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div id="checkout-add-address-panel" class="p-3 rounded-4 bg-light border mb-3 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-bold" id="checkout-addr-panel-title">Add New Delivery Address</span>
+              <button type="button" class="btn-close btn-sm" id="close-checkout-addr-panel" aria-label="Close"></button>
+            </div>
+            <input type="hidden" id="checkout-edit-addr-id" value="" />
+            <div class="row g-2">
+              <div class="col-sm-4">
+                <input type="text" id="checkout-addr-label" class="form-control form-control-sm rounded-3" placeholder="Label (Home, Office)" />
+              </div>
+              <div class="col-sm-8">
+                <input type="text" id="checkout-addr-text" class="form-control form-control-sm rounded-3" placeholder="Street, Apt, City, ZIP" />
+              </div>
+              <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="checkout-addr-default" checked />
+                  <label class="form-check-label small" for="checkout-addr-default">Set as default</label>
+                </div>
+                <button type="button" class="btn btn-brand btn-sm px-3" id="save-checkout-addr-btn">Save Address</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label for="customer_name" class="form-label fw-semibold small">Recipient Name</label>
+              <input type="text" class="form-control form-control-modern" id="customer_name" name="customer_name" value="{{ form_data.customer_name }}" minlength="2" required />
+            </div>
+            <div class="col-sm-6">
+              <label for="customer_phone" class="form-label fw-semibold small">Contact Phone</label>
+              <input type="tel" class="form-control form-control-modern" id="customer_phone" name="customer_phone" value="{{ form_data.customer_phone }}" minlength="7" required />
+            </div>
+            <div class="col-12">
+              <label for="delivery_address" class="form-label fw-semibold small">Selected Delivery Address</label>
+              <textarea class="form-control form-control-modern" id="delivery_address" name="delivery_address" rows="2" minlength="5" required>{{ form_data.delivery_address }}</textarea>
+            </div>
+            <div class="col-12">
+              <label for="notes" class="form-label fw-semibold small">Delivery Instructions <span class="text-muted fw-normal">(optional)</span></label>
+              <input type="text" class="form-control form-control-modern" id="notes" name="notes" value="{{ form_data.notes }}" maxlength="400" placeholder="Gate code, ring bell, leave at front porch..." />
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-card p-4">
+          <h2 class="h5 fw-bold mb-3"><i class="bi bi-credit-card-2-front text-primary me-2"></i>Payment Method</h2>
+          <div class="d-grid gap-3">
+            {% if not razorpay_configured %}
+              {% for unavail_name, unavail_icon in [('UPI (Razorpay)', 'bi-qr-code-scan'), ('Debit / Credit Card (Razorpay)', 'bi-credit-card'), ('Net Banking (Razorpay)', 'bi-bank')] %}
+                <div class="payment-option-card d-flex flex-wrap align-items-center justify-content-between gap-2 opacity-75 bg-light" aria-disabled="true">
+                  <div class="d-flex align-items-center gap-3">
+                    <input class="form-check-input mt-0" type="radio" disabled />
+                    <div>
+                      <div class="fw-semibold text-secondary"><i class="bi {{ unavail_icon }} me-1"></i>{{ unavail_name }}</div>
+                      <div class="small text-muted">Unavailable until Razorpay credentials (<code>RAZORPAY_ENABLED=true</code>, <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>) are configured in <code>.env</code>.</div>
+                    </div>
+                  </div>
+                  <span class="badge text-bg-secondary">Gateway Not Configured</span>
+                </div>
+              {% endfor %}
+            {% endif %}
+
+            {% for method in payment_methods %}
+              <label class="payment-option-card d-flex align-items-center gap-3">
+                <input
+                  class="form-check-input mt-0"
+                  type="radio"
+                  name="payment_method"
+                  value="{{ method }}"
+                  {% if form_data.payment_method == method %}checked{% endif %}
+                  required
+                />
+                <div>
+                  <div class="fw-semibold">{{ method }}</div>
+                  <div class="small text-secondary">
+                    {% if 'Cash' in method %}
+                      Pay directly when your order arrives at your door (payment stays Pending until collection).
+                    {% elif 'UPI' in method %}
+                      Instant UPI payment powered by Razorpay ({{ razorpay_mode|upper }} mode) with backend signature verification.
+                    {% elif 'Card' in method %}
+                      Debit &amp; Credit Cards processed via Razorpay ({{ razorpay_mode|upper }} mode) — no card numbers or CVVs stored by Savorya.
+                    {% elif 'Net Banking' in method %}
+                      Net Banking via Razorpay ({{ razorpay_mode|upper }} mode) with cryptographic backend verification.
+                    {% elif 'Razorpay' in method %}
+                      Pay via Razorpay ({{ razorpay_mode|upper }} mode) with backend order creation and cryptographic signature verification.
+                    {% else %}
+                      Proceed to our HMAC-SHA256 verified Sandbox Payment Page to test verified approval, decline, and retry flows locally.
+                    {% endif %}
+                  </div>
+                </div>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="surface-card p-4 position-sticky" style="top: 90px;" id="checkout-summary-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0">Order Summary</h2>
+            <span class="badge rounded-pill" style="background: var(--brand-primary-soft); color: var(--brand-primary-dark);">{{ cart.restaurant.name }}</span>
+          </div>
+
+          <div class="d-grid gap-3 pb-3 mb-3 border-bottom" id="checkout-items-list">
+            {% for item in cart['items'] %}
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2" data-item-id="{{ item.item_id }}">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <img
+                    src="{{ item.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                    data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                    alt="{{ item.name }}"
+                    class="rounded-3 object-fit-cover border flex-shrink-0"
+                    style="width: 48px; height: 48px;"
+                  />
+                  <div class="min-w-0">
+                    <div class="fw-semibold small text-truncate">{{ item.name }}</div>
+                    <div class="small text-muted">{{ item.unit_price|money(item.currency or cart.currency) }} each</div>
+                  </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                  <div class="qty-stepper">
+                    <button type="button" class="js-checkout-qty-btn" data-item-id="{{ item.item_id }}" data-next-qty="{{ item.quantity - 1 }}" aria-label="Decrease quantity">-</button>
+                    <span>{{ item.quantity }}</span>
+                    <button type="button" class="js-checkout-qty-btn" data-item-id="{{ item.item_id }}" data-next-qty="{{ item.quantity + 1 }}" aria-label="Increase quantity">+</button>
+                  </div>
+                  <span class="fw-semibold small" style="min-width: 56px; text-align: right;">{{ item.line_total|money(item.currency or cart.currency) }}</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+
+          <div class="mb-3">
+            <label for="checkout-coupon-input" class="form-label small fw-semibold">Promo Coupon</label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="checkout-coupon-input" class="form-control text-uppercase" value="{{ cart.coupon_code }}" placeholder="Enter code (e.g. SAVE10)" />
+              <button type="button" class="btn btn-soft-dark" id="checkout-apply-coupon-btn">Apply</button>
+              <button type="button" class="btn btn-outline-secondary" id="checkout-remove-coupon-btn" title="Remove coupon"><i class="bi bi-x"></i></button>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between mb-2 small">
+            <span class="text-secondary">Subtotal</span>
+            <span class="fw-semibold" id="co-subtotal">{{ cart.subtotal|money(cart.currency) }}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-2 small text-success {% if not cart.discount_amount %}d-none{% endif %}" id="co-discount-row">
+            <span id="co-coupon-label">Discount{% if cart.coupon_code %} ({{ cart.coupon_code }}){% endif %}</span>
+            <span class="fw-semibold" id="co-discount">-{{ cart.discount_amount|money(cart.currency) }}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-2 small">
+            <span class="text-secondary">Delivery Charge</span>
+            <span class="fw-semibold {% if cart.delivery_fee == 0 %}text-success{% endif %}" id="co-delivery">
+              {{ "FREE" if cart.delivery_fee == 0 else cart.delivery_fee|money(cart.currency) }}
+            </span>
+          </div>
+          <div class="d-flex justify-content-between mb-3 small">
+            <span class="text-secondary">Tax</span>
+            <span class="fw-semibold" id="co-tax">{{ cart.tax|money(cart.currency) }}</span>
+          </div>
+          <hr />
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <span class="fw-bold">Final Payable Amount</span>
+            <span class="h4 fw-bold mb-0" id="co-total" style="color: var(--brand-primary);">{{ cart.total_amount|money(cart.currency) }}</span>
+          </div>
+
+          <button type="submit" class="btn btn-brand w-100 py-2" data-loading-text="Processing order...">
+            Continue to Payment &amp; Confirm Order <i class="bi bi-arrow-right ms-1"></i>
+          </button>
+          <p class="small text-muted text-center mt-2 mb-0">
+            All prices, coupons, taxes, and payment amounts are computed strictly on the server.
+          </p>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const mainForm = document.getElementById("checkout-main-form");
+    const nameBox = document.getElementById("customer_name");
+    const phoneBox = document.getElementById("customer_phone");
+    const addrBox = document.getElementById("delivery_address");
+    const addrWrap = document.getElementById("checkout-saved-addresses-wrap");
+    const addrList = document.getElementById("checkout-saved-addresses-list");
+    const itemsList = document.getElementById("checkout-items-list");
+    const csrf = window.SavoryaUI.getCsrfToken();
+    const fallbackFoodImg = "{{ url_for('static', filename='img/food-placeholder.svg') }}";
+    const emptyCartRedirectUrl = "{{ url_for('cart.view_cart') }}";
+
+    const rootEl = document.getElementById("checkout-page-root");
+    let activeCurrency = (rootEl?.dataset?.currency || "USD").toUpperCase();
+
+    function getCurrencySymbol(currency) {
+      const code = String(currency || activeCurrency || "USD").toUpperCase();
+      if (code === "INR") return "₹";
+      if (code === "EUR") return "€";
+      if (code === "GBP") return "£";
+      if (code === "USD") return "$";
+      return `${code} `;
+    }
+
+    function formatMoney(value, currency) {
+      return `${getCurrencySymbol(currency)}${Number(value || 0).toFixed(2)}`;
+    }
+
+    function syncCartBadges(itemCount) {
+      const count = Number(itemCount || 0);
+      ["nav-cart-badge", "sidebar-cart-badge", "mobile-sidebar-cart-badge"].forEach((id) => {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        badge.textContent = String(count);
+        badge.classList.toggle("d-none", !count);
+      });
+    }
+
+    function bindWhitespaceValidation(el, minLen, msg) {
+      if (!el) return;
+      const sync = () => {
+        const trimmed = el.value.trim();
+        if (trimmed.length > 0 && trimmed.length < minLen) {
+          el.setCustomValidity(msg);
+        } else if (trimmed.length === 0 && el.value.length > 0) {
+          el.setCustomValidity(msg);
+        } else {
+          el.setCustomValidity("");
+        }
+      };
+      el.addEventListener("input", sync);
+      sync();
+    }
+
+    bindWhitespaceValidation(nameBox, 2, "Recipient name must be at least 2 characters.");
+    bindWhitespaceValidation(phoneBox, 7, "Contact phone must be at least 7 characters.");
+    bindWhitespaceValidation(addrBox, 5, "Delivery address must be at least 5 characters.");
+
+    function highlightMatchingAddressCard(selectedAddress) {
+      if (!addrList) return;
+      const target = (selectedAddress || "").trim();
+      addrList.querySelectorAll(".checkout-addr-card").forEach((card) => {
+        const text = card.querySelector(".addr-text")?.textContent?.trim() || "";
+        const isMatch = Boolean(target) && text === target;
+        card.classList.toggle("border-primary", isMatch);
+        card.classList.toggle("bg-light", isMatch);
+      });
+    }
+
+    function buildSavedAddressCard(addr, selectedAddress) {
+      const card = document.createElement("div");
+      const isSelected = Boolean(selectedAddress) && addr.address === selectedAddress;
+      card.className = `p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 checkout-addr-card${isSelected ? " border-primary bg-light" : ""}`;
+      card.setAttribute("data-address-id", addr.address_id || "");
+
+      const infoWrap = document.createElement("div");
+      infoWrap.className = "min-w-0";
+
+      const titleRow = document.createElement("div");
+      titleRow.className = "d-flex align-items-center gap-2 flex-wrap";
+      const labelEl = document.createElement("span");
+      labelEl.className = "fw-bold small";
+      labelEl.textContent = addr.label || "Address";
+      titleRow.appendChild(labelEl);
+
+      if (addr.is_default) {
+        const defBadge = document.createElement("span");
+        defBadge.className = "badge text-bg-success";
+        defBadge.textContent = "Default";
+        titleRow.appendChild(defBadge);
+      }
+
+      const addrEl = document.createElement("div");
+      addrEl.className = "small text-secondary text-break addr-text";
+      addrEl.textContent = addr.address || "";
+
+      infoWrap.appendChild(titleRow);
+      infoWrap.appendChild(addrEl);
+
+      const actions = document.createElement("div");
+      actions.className = "d-flex gap-2 flex-shrink-0";
+
+      const useBtn = document.createElement("button");
+      useBtn.type = "button";
+      useBtn.className = "btn btn-brand btn-sm js-select-saved-address";
+      useBtn.setAttribute("data-address", addr.address || "");
+      useBtn.textContent = "Use Address";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-outline-secondary btn-sm js-open-edit-address";
+      editBtn.setAttribute("data-address-id", addr.address_id || "");
+      editBtn.setAttribute("data-label", addr.label || "");
+      editBtn.setAttribute("data-address", addr.address || "");
+      editBtn.textContent = "Edit";
+
+      actions.appendChild(useBtn);
+      actions.appendChild(editBtn);
+      card.appendChild(infoWrap);
+      card.appendChild(actions);
+      return card;
+    }
+
+    function renderSavedAddresses(savedAddresses, selectedAddress) {
+      if (!addrList || !addrWrap) return;
+      const items = Array.isArray(savedAddresses) ? savedAddresses : [];
+      addrWrap.classList.toggle("d-none", items.length === 0);
+      addrList.replaceChildren(...items.map((addr) => buildSavedAddressCard(addr, selectedAddress)));
+    }
+
+    if (addrBox) {
+      addrBox.addEventListener("input", () => highlightMatchingAddressCard(addrBox.value));
+    }
+
+    if (addrList) {
+      addrList.addEventListener("click", (event) => {
+        const useBtn = event.target.closest(".js-select-saved-address");
+        if (useBtn) {
+          const picked = useBtn.getAttribute("data-address") || "";
+          if (addrBox) {
+            addrBox.value = picked;
+            addrBox.setCustomValidity("");
+          }
+          highlightMatchingAddressCard(picked);
+          window.SavoryaUI.showToast("Delivery address selected.", "info");
+          return;
+        }
+        const editBtn = event.target.closest(".js-open-edit-address");
+        if (editBtn) {
+          document.getElementById("checkout-addr-panel-title").textContent = "Edit Delivery Address";
+          document.getElementById("checkout-edit-addr-id").value = editBtn.getAttribute("data-address-id") || "";
+          document.getElementById("checkout-addr-label").value = editBtn.getAttribute("data-label") || "";
+          document.getElementById("checkout-addr-text").value = editBtn.getAttribute("data-address") || "";
+          document.getElementById("checkout-add-address-panel").classList.remove("d-none");
+        }
+      });
+    }
+
+    const toggleAddBtn = document.getElementById("toggle-checkout-add-addr");
+    const addrPanel = document.getElementById("checkout-add-address-panel");
+    const closePanelBtn = document.getElementById("close-checkout-addr-panel");
+    const saveAddrBtn = document.getElementById("save-checkout-addr-btn");
+    const addrLabelInput = document.getElementById("checkout-addr-label");
+    const addrTextInput = document.getElementById("checkout-addr-text");
+
+    if (toggleAddBtn && addrPanel) {
+      toggleAddBtn.addEventListener("click", () => {
+        document.getElementById("checkout-addr-panel-title").textContent = "Add New Delivery Address";
+        document.getElementById("checkout-edit-addr-id").value = "";
+        addrLabelInput.value = "";
+        addrTextInput.value = "";
+        addrPanel.classList.remove("d-none");
+      });
+    }
+    if (closePanelBtn && addrPanel) {
+      closePanelBtn.addEventListener("click", () => addrPanel.classList.add("d-none"));
+    }
+
+    [addrLabelInput, addrTextInput].forEach((input) => {
+      if (!input || !saveAddrBtn) return;
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          saveAddrBtn.click();
+        }
+      });
+    });
+
+    if (saveAddrBtn) {
+      saveAddrBtn.addEventListener("click", async () => {
+        const editId = document.getElementById("checkout-edit-addr-id").value.trim();
+        const label = addrLabelInput.value.trim();
+        const address = addrTextInput.value.trim();
+        const makeDefault = document.getElementById("checkout-addr-default").checked;
+
+        if (label.length < 2) {
+          window.SavoryaUI.showToast("Address label must be at least 2 characters.", "warning");
+          addrLabelInput.focus();
+          return;
+        }
+        if (address.length < 5) {
+          window.SavoryaUI.showToast("Delivery address must be at least 5 characters.", "warning");
+          addrTextInput.focus();
+          return;
+        }
+
+        const url = editId ? `/auth/addresses/${encodeURIComponent(editId)}/edit` : "/auth/addresses/add";
+        saveAddrBtn.disabled = true;
+        try {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify({ label, address, make_default: makeDefault }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            window.SavoryaUI.showToast(data.error || "Could not save address.", "danger");
+            return;
+          }
+          if (addrBox) {
+            addrBox.value = address;
+            addrBox.setCustomValidity("");
+          }
+          renderSavedAddresses(data.saved_addresses || [], address);
+          if (addrPanel) addrPanel.classList.add("d-none");
+          window.SavoryaUI.showToast(editId ? "Delivery address updated." : "Delivery address saved.", "success");
+        } catch {
+          window.SavoryaUI.showToast("Network error saving address.", "danger");
+        } finally {
+          saveAddrBtn.disabled = false;
+        }
+      });
+    }
+
+    function buildCheckoutItemRow(item) {
+      const row = document.createElement("div");
+      row.className = "d-flex flex-wrap align-items-center justify-content-between gap-2";
+      row.setAttribute("data-item-id", item.item_id);
+
+      const left = document.createElement("div");
+      left.className = "d-flex align-items-center gap-2 min-w-0";
+
+      const img = document.createElement("img");
+      img.src = item.image_url || fallbackFoodImg;
+      img.alt = item.name || "Menu item";
+      img.className = "rounded-3 object-fit-cover border flex-shrink-0";
+      img.style.width = "48px";
+      img.style.height = "48px";
+      img.addEventListener("error", () => {
+        if (img.getAttribute("src") !== fallbackFoodImg) {
+          img.setAttribute("src", fallbackFoodImg);
+        }
+      });
+
+      const titleCol = document.createElement("div");
+      titleCol.className = "min-w-0";
+      const nameEl = document.createElement("div");
+      nameEl.className = "fw-semibold small text-truncate";
+      nameEl.textContent = item.name || "";
+      const unitEl = document.createElement("div");
+      unitEl.className = "small text-muted";
+      unitEl.textContent = `${formatMoney(item.unit_price)} each`;
+      titleCol.appendChild(nameEl);
+      titleCol.appendChild(unitEl);
+
+      left.appendChild(img);
+      left.appendChild(titleCol);
+
+      const right = document.createElement("div");
+      right.className = "d-flex align-items-center gap-2 ms-auto";
+
+      const stepper = document.createElement("div");
+      stepper.className = "qty-stepper";
+
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.className = "js-checkout-qty-btn";
+      decBtn.setAttribute("data-item-id", item.item_id);
+      decBtn.setAttribute("data-next-qty", String(Number(item.quantity || 1) - 1));
+      decBtn.setAttribute("aria-label", "Decrease quantity");
+      decBtn.textContent = "-";
+
+      const qtySpan = document.createElement("span");
+      qtySpan.textContent = String(item.quantity || 1);
+
+      const incBtn = document.createElement("button");
+      incBtn.type = "button";
+      incBtn.className = "js-checkout-qty-btn";
+      incBtn.setAttribute("data-item-id", item.item_id);
+      incBtn.setAttribute("data-next-qty", String(Number(item.quantity || 1) + 1));
+      incBtn.setAttribute("aria-label", "Increase quantity");
+      incBtn.textContent = "+";
+
+      stepper.appendChild(decBtn);
+      stepper.appendChild(qtySpan);
+      stepper.appendChild(incBtn);
+
+      const lineTotal = document.createElement("span");
+      lineTotal.className = "fw-semibold small";
+      lineTotal.style.minWidth = "56px";
+      lineTotal.style.textAlign = "right";
+      lineTotal.textContent = formatMoney(item.line_total);
+
+      right.appendChild(stepper);
+      right.appendChild(lineTotal);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      return row;
+    }
+
+    const coApplyCoupon = document.getElementById("checkout-apply-coupon-btn");
+    const coRemoveCoupon = document.getElementById("checkout-remove-coupon-btn");
+    const coCouponInput = document.getElementById("checkout-coupon-input");
+
+    function renderCheckoutCartSummary(cart) {
+      if (cart && cart.currency) {
+        activeCurrency = String(cart.currency).toUpperCase();
+        if (rootEl) rootEl.dataset.currency = activeCurrency;
+      }
+      if (itemsList && Array.isArray(cart.items)) {
+        itemsList.replaceChildren(...cart.items.map(buildCheckoutItemRow));
+      }
+
+      const subtotalEl = document.getElementById("co-subtotal");
+      const discountRow = document.getElementById("co-discount-row");
+      const couponLabelEl = document.getElementById("co-coupon-label");
+      const discountEl = document.getElementById("co-discount");
+      const deliveryEl = document.getElementById("co-delivery");
+      const taxEl = document.getElementById("co-tax");
+      const totalEl = document.getElementById("co-total");
+
+      const discountAmount = Number(cart.discount_amount || 0);
+      const deliveryFee = Number(cart.delivery_fee || 0);
+
+      if (subtotalEl) subtotalEl.textContent = formatMoney(cart.subtotal);
+      if (discountRow) discountRow.classList.toggle("d-none", discountAmount <= 0);
+      if (couponLabelEl) {
+        couponLabelEl.textContent = cart.coupon_code ? `Discount (${cart.coupon_code})` : "Discount";
+      }
+      if (discountEl) discountEl.textContent = `-${formatMoney(discountAmount)}`;
+      if (deliveryEl) {
+        deliveryEl.textContent = deliveryFee === 0 ? "FREE" : formatMoney(deliveryFee);
+        deliveryEl.classList.toggle("text-success", deliveryFee === 0);
+      }
+      if (taxEl) taxEl.textContent = formatMoney(cart.tax);
+      if (totalEl) totalEl.textContent = formatMoney(cart.total_amount);
+      if (coCouponInput) coCouponInput.value = cart.coupon_code || "";
+      syncCartBadges(cart.item_count);
+    }
+
+    let cartRequestInFlight = false;
+    async function postCart(url, payload) {
+      if (cartRequestInFlight) return null;
+      cartRequestInFlight = true;
+      if (coApplyCoupon) coApplyCoupon.disabled = true;
+      if (coRemoveCoupon) coRemoveCoupon.disabled = true;
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrf },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          window.SavoryaUI.showToast(data.error || "Unable to update cart.", "danger");
+          return null;
+        }
+        if (!data.cart || !data.cart.items || data.cart.items.length === 0) {
+          window.location.href = emptyCartRedirectUrl;
+          return null;
+        }
+        renderCheckoutCartSummary(data.cart);
+        if (data.message) {
+          window.SavoryaUI.showToast(data.message, "success");
+        }
+        return data;
+      } catch {
+        window.SavoryaUI.showToast("Network error updating cart.", "danger");
+        return null;
+      } finally {
+        cartRequestInFlight = false;
+        if (coApplyCoupon) coApplyCoupon.disabled = false;
+        if (coRemoveCoupon) coRemoveCoupon.disabled = false;
+      }
+    }
+
+    if (itemsList) {
+      itemsList.addEventListener("click", (event) => {
+        const btn = event.target.closest(".js-checkout-qty-btn");
+        if (!btn) return;
+        const itemId = btn.getAttribute("data-item-id");
+        const nextQty = Number(btn.getAttribute("data-next-qty"));
+        if (itemId && !Number.isNaN(nextQty)) {
+          postCart("/api/cart/update", { item_id: itemId, quantity: nextQty });
+        }
+      });
+    }
+
+    if (coCouponInput && coApplyCoupon) {
+      coCouponInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          coApplyCoupon.click();
+        }
+      });
+    }
+    if (coApplyCoupon && coCouponInput) {
+      coApplyCoupon.addEventListener("click", () => {
+        const code = coCouponInput.value.trim();
+        if (!code) {
+          window.SavoryaUI.showToast("Enter a coupon code to apply.", "warning");
+          coCouponInput.focus();
+          return;
+        }
+        postCart("/api/cart/coupon", { coupon_code: code });
+      });
+    }
+    if (coRemoveCoupon) {
+      coRemoveCoupon.addEventListener("click", () => postCart("/api/cart/coupon", { coupon_code: "" }));
+    }
+  });
+</script>
+{% endblock %}

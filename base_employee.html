@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+  <title>{% block title %}Employee Workspace — Savorya{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet" />
+  <link href="{{ url_for('static', filename='css/admin.css') }}" rel="stylesheet" />
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <a href="{{ url_for('employee.dashboard') }}" class="d-flex align-items-center gap-2 text-white text-decoration-none mb-4 px-2">
+        <span class="navbar-brand-mark"><i class="bi bi-fire"></i></span>
+        <div>
+          <div class="fw-bold font-display lh-1">Savorya</div>
+          <small class="text-info" style="font-size: 0.72rem;">Staff Portal</small>
+        </div>
+      </a>
+
+      <nav class="d-grid gap-1 mb-auto">
+        <a href="{{ url_for('employee.dashboard') }}" class="admin-nav-link {% if request.endpoint == 'employee.dashboard' %}active{% endif %}">
+          <i class="bi bi-briefcase"></i>Work Dashboard
+        </a>
+        <a href="{{ url_for('employee.orders') }}" class="admin-nav-link {% if request.endpoint in ['employee.orders', 'employee.order_detail'] %}active{% endif %}">
+          <i class="bi bi-receipt-cutoff"></i>Assigned Orders
+        </a>
+        <a href="{{ url_for('employee.view_menu') }}" class="admin-nav-link {% if request.endpoint == 'employee.view_menu' %}active{% endif %}">
+          <i class="bi bi-journal-text"></i>Menu (Read-Only)
+        </a>
+        <a href="{{ url_for('employee.profile') }}" class="admin-nav-link {% if request.endpoint == 'employee.profile' %}active{% endif %}">
+          <i class="bi bi-person-badge"></i>My Profile
+        </a>
+      </nav>
+
+      <div class="pt-3 border-top border-secondary border-opacity-25 d-grid gap-2">
+        <a href="{{ url_for('main.index') }}" class="admin-nav-link">
+          <i class="bi bi-box-arrow-up-right"></i>Storefront
+        </a>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="admin-nav-link w-100 border-0 bg-transparent text-danger">
+            <i class="bi bi-box-arrow-right"></i>Sign Out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-soft-dark btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#employeeMobileDrawer" aria-label="Menu">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <span class="fw-semibold text-secondary small">Employee Fulfillment Workspace</span>
+        </div>
+        <span class="badge text-bg-light border"><i class="bi bi-person-check text-primary me-1"></i>{{ current_user.full_name if current_user else 'Staff' }}</span>
+      </header>
+
+      <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="employeeMobileDrawer">
+        <div class="offcanvas-header">
+          <h5 class="offcanvas-title fw-bold">Staff Portal</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body d-grid gap-2 align-content-start">
+          <a href="{{ url_for('employee.dashboard') }}" class="admin-nav-link">Work Dashboard</a>
+          <a href="{{ url_for('employee.orders') }}" class="admin-nav-link">Assigned Orders</a>
+          <a href="{{ url_for('employee.view_menu') }}" class="admin-nav-link">Menu (Read-Only)</a>
+          <a href="{{ url_for('employee.profile') }}" class="admin-nav-link">My Profile</a>
+          <a href="{{ url_for('main.index') }}" class="admin-nav-link">Storefront</a>
+          <hr class="border-secondary border-opacity-25 my-2" />
+          <form method="POST" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="admin-nav-link w-100 border-0 bg-transparent text-danger">
+              <i class="bi bi-box-arrow-right"></i>Sign Out
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <main class="p-4 flex-grow-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, msg in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show rounded-4 border-0 shadow-sm mb-3" role="alert">
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endwith %}
+
+        {% block employee_content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Customers — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Customer Accounts</h1>
+    <p class="text-secondary small mb-0">Inspect registered customer profiles, order volume, and toggle account access.</p>
+  </div>
+</div>
+
+<div class="surface-card p-4">
+  {% if customers %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Saved Addresses</th>
+            <th>Total Orders</th>
+            <th>Joined</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in customers %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-3">
+                  <img
+                    src="{{ c.profile_photo_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                    data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                    alt="{{ c.full_name }}"
+                    class="rounded-circle object-fit-cover border"
+                    style="width: 40px; height: 40px;"
+                  />
+                  <div>
+                    <div class="fw-bold">{{ c.full_name }}</div>
+                    <div class="text-muted">{{ c.email }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ c.phone }}</td>
+              <td>{{ (c.saved_addresses or [])|length }}</td>
+              <td class="fw-semibold">{{ order_counts.get(c.user_id, 0) }}</td>
+              <td class="text-muted">{{ c.created_at|format_dt }}</td>
+              <td>
+                {% if c.is_active|default(true) %}
+                  <span class="badge bg-success-subtle text-success">Active</span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger">Deactivated</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('admin.toggle_customer', user_id=c.user_id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-outline-{{ 'danger' if c.is_active|default(true) else 'success' }} btn-sm">
+                    {{ 'Deactivate' if c.is_active|default(true) else 'Activate' }}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No customer accounts registered yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

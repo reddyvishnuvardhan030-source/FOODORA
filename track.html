@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.order_id[:8]|upper }} Tracking — Savorya{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endblock %}
+
+{% block content %}
+<div class="container py-5" id="order-tracking-root" data-order-id="{{ order.order_id }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <a href="{{ url_for('orders.order_history') }}" class="text-decoration-none small fw-semibold text-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Order History
+      </a>
+      <div class="d-flex align-items-center gap-3 mt-2 flex-wrap">
+        <h1 class="h2 fw-bold mb-0">Order #{{ order.order_id[:8]|upper }}</h1>
+        <span id="live-order-status-pill" class="status-pill {{ order.status|status_badge }}">{{ order.status }}</span>
+        <span class="status-pill {{ order.payment_status|status_badge }}">Payment: {{ order.payment_status }}</span>
+      </div>
+      <p class="text-secondary small mb-0 mt-1">
+        {{ order.restaurant_name }} &middot; Placed {{ order.created_at|format_dt }}
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" id="refresh-order-status-btn" class="btn btn-soft-dark btn-sm px-3">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh Status
+      </button>
+
+      {% if order.payment_status in ['Paid', 'Refund Pending', 'Refunded'] or (order.payment_method == 'Cash on Delivery' and order.payment_status == 'Pending') %}
+        <a href="{{ url_for('orders.view_receipt', order_id=order.order_id) }}" class="btn btn-soft-dark btn-sm px-3">
+          <i class="bi bi-receipt me-1"></i>View Receipt
+        </a>
+        <a href="{{ url_for('orders.download_receipt_pdf', order_id=order.order_id) }}" class="btn btn-brand btn-sm px-3">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+        </a>
+      {% endif %}
+
+      {% if order.status in ['Placed', 'Pending', 'Pending Payment', 'Payment Failed'] and order.payment_status != 'Paid' %}
+        <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.order_id) }}" onsubmit="return confirm('Cancel this order?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline-danger btn-sm px-3">Cancel Order</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="surface-card p-4 p-lg-5 mb-4">
+    {% if order.status == 'Cancelled' %}
+      <div class="alert alert-danger border-0 rounded-4 mb-0 d-flex align-items-center gap-3">
+        <i class="bi bi-x-octagon-fill fs-3"></i>
+        <div>
+          <div class="fw-bold">Order Cancelled</div>
+          <div class="small">This order was cancelled and will not be delivered.</div>
+        </div>
+      </div>
+    {% elif order.status in ['Pending Payment', 'Payment Failed'] %}
+      <div class="alert alert-warning border-0 rounded-4 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <div class="fw-bold">{{ order.status }}{% if order.payment_status == 'Cancelled' %} (Payment Cancelled){% elif order.payment_status == 'Pending' %} (Awaiting Confirmation){% endif %}</div>
+          <div class="small">
+            {% if payment and payment.gateway_provider == 'razorpay' and payment.status == 'Pending' %}
+              Your Razorpay ({{ payment.gateway_mode|default('test')|upper }}) payment is awaiting final confirmation before kitchen dispatch.
+            {% elif is_razorpay %}
+              Complete server-verified Razorpay ({{ order.payment_method }}) payment to dispatch this order to the kitchen.
+            {% else %}
+              Complete HMAC sandbox (mock) payment verification to dispatch this order to the kitchen.
+            {% endif %}
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if payment and payment.gateway_provider == 'razorpay' and payment.status == 'Pending' and payment.gateway_tx_ref %}
+            <form method="POST" action="{{ url_for('orders.check_razorpay_pending_status_route', payment_id=payment.payment_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-outline-primary btn-sm px-3">Check Payment Status</button>
+            </form>
+          {% endif %}
+          <form method="POST" action="{{ url_for('orders.retry_order_payment', order_id=order.order_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-brand btn-sm px-3">Complete / Retry Payment</button>
+          </form>
+          <form method="POST" action="{{ url_for('orders.switch_to_cod_route', order_id=order.order_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-soft-dark btn-sm px-3">Switch to Cash on Delivery</button>
+          </form>
+        </div>
+      </div>
+    {% elif order.status in ['Refund Pending', 'Refunded'] %}
+      <div class="alert alert-info border-0 rounded-4 mb-0 d-flex align-items-center gap-3">
+        <i class="bi bi-arrow-counterclockwise fs-3"></i>
+        <div>
+          <div class="fw-bold">{{ order.status }}</div>
+          <div class="small">{{ payment.refund_reason if payment else 'Refund is being tracked with our billing team.' }}</div>
+        </div>
+      </div>
+    {% else %}
+      {% set step_icons = {
+        'Placed': 'bi-receipt',
+        'Confirmed': 'bi-check2-circle',
+        'Preparing': 'bi-fire',
+        'Ready for Pickup': 'bi-bag-check',
+        'Partner Assigned': 'bi-person-badge',
+        'Picked Up': 'bi-box-seam',
+        'Out for Delivery': 'bi-bicycle',
+        'Delivered': 'bi-house-heart-fill'
+      } %}
+      {% if order.status not in ['Pending Payment', 'Payment Failed', 'Cancelled'] %}
+        <div class="alert alert-success border-0 rounded-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="fw-bold fs-6"><i class="bi bi-check-circle-fill me-2"></i>Order Confirmed &mdash; #{{ order.order_id[:8]|upper }}</div>
+            <div class="small">
+              {{ order.restaurant_name }}
+              {% if restaurant and restaurant.address %} &middot; {{ restaurant.address }}{% endif %}
+              {% if restaurant and restaurant.phone %} &middot; {{ restaurant.phone }}{% endif %}
+            </div>
+            <div class="small mt-1">
+              <strong>Est. Arrival:</strong> <span id="confirm-eta-inline">{{ tracking.route.eta_minutes if tracking else (restaurant.delivery_time_mins if restaurant else 25) }} mins</span>
+              &middot;
+              <strong>Payment:</strong>
+              {% if order.payment_method == 'Cash on Delivery' and order.payment_status != 'Paid' %}
+                Cash on Delivery (Pending until collection)
+              {% else %}
+                {{ order.payment_status }} (Ref: {{ (payment.gateway_tx_ref if payment and payment.gateway_tx_ref else order.transaction_id)|default('N/A') }})
+              {% endif %}
+            </div>
+          </div>
+          {% if order.payment_status in ['Paid', 'Refund Pending', 'Refunded'] or (order.payment_method == 'Cash on Delivery' and order.payment_status == 'Pending') %}
+            <a href="{{ url_for('orders.view_receipt', order_id=order.order_id) }}" class="btn btn-sm btn-success px-3">
+              <i class="bi bi-receipt me-1"></i>View Confirmation Receipt
+            </a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="order-stepper" id="order-stepper">
+        {% for step in steps %}
+          {% set idx = loop.index0 %}
+          {% set state_class = 'is-done' if idx < current_step_index or (idx == current_step_index and order.status == 'Delivered') else ('is-current' if idx == current_step_index else '') %}
+          <div class="order-step {{ state_class }}" data-step-name="{{ step }}">
+            <div class="order-step-icon">
+              <i class="bi {{ step_icons.get(step, 'bi-circle') }}"></i>
+            </div>
+            <div class="order-step-label">{{ step }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if order.status not in ['Pending Payment', 'Payment Failed'] %}
+    <div class="row g-4 mb-4" id="live-tracking-panel">
+      <div class="col-lg-8">
+        <div class="surface-card p-4 h-100">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-0"><i class="bi bi-geo-alt-fill text-primary me-2"></i>Live Delivery Map</h2>
+              <div class="small text-secondary mt-1">
+                <span class="badge text-bg-warning text-dark me-1"><i class="bi bi-broadcast-pin me-1"></i>Simulated Demo GPS</span>
+                <span class="text-muted">Coords: <code id="tracking-current-coords">{{ "%.4f, %.4f"|format(tracking.route.current_coords[0], tracking.route.current_coords[1]) if tracking and tracking.route.current_coords else 'N/A' }}</code></span>
+              </div>
+            </div>
+            <button type="button" id="fit-route-bounds-btn" class="btn btn-soft-dark btn-sm">
+              <i class="bi bi-fullscreen me-1"></i>Fit Route
+            </button>
+          </div>
+
+          <div id="map-tile-fallback-notice" class="alert alert-info py-2 px-3 small rounded-3 d-none mb-2">
+            OpenStreetMap tiles are temporarily unavailable; vector route and live markers continue updating cleanly.
+          </div>
+
+          <div id="delivery-live-map" class="delivery-map-container" aria-label="Live delivery route map"></div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-secondary mt-3">
+            <div class="d-flex flex-wrap gap-3">
+              <span><i class="bi bi-shop text-dark me-1"></i><strong>Kitchen:</strong> {{ tracking.restaurant.address or order.restaurant_name }}</span>
+              <span><i class="bi bi-house-heart-fill text-success me-1"></i><strong>Drop-off:</strong> {{ order.delivery_address }}</span>
+            </div>
+            <span class="text-muted">Route Progress: <strong id="tracking-progress-label">{{ tracking.route.progress_pct if tracking else 0 }}%</strong></span>
+          </div>
+          <div class="progress mt-2" style="height: 7px;">
+            <div id="tracking-progress-bar" class="progress-bar bg-success" role="progressbar" style="width: {{ tracking.route.progress_pct if tracking else 0 }}%;" aria-valuenow="{{ tracking.route.progress_pct if tracking else 0 }}" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4 d-flex flex-column gap-4">
+        <div class="surface-card p-4">
+          <h2 class="h6 fw-bold mb-3"><i class="bi bi-speedometer2 text-primary me-2"></i>Live Delivery Stats</h2>
+          <div class="row g-3 text-center">
+            <div class="col-6">
+              <div class="p-3 rounded-4 bg-light h-100">
+                <div class="small text-secondary">Est. Arrival</div>
+                <div id="tracking-eta-value" class="h4 fw-bold text-primary mb-0">
+                  {% if order.status == 'Delivered' %}Arrived{% elif order.status == 'Cancelled' %}Cancelled{% else %}{{ tracking.route.eta_minutes if tracking else 25 }} mins{% endif %}
+                </div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-4 bg-light h-100">
+                <div class="small text-secondary">Distance Left</div>
+                <div id="tracking-distance-value" class="h4 fw-bold text-dark mb-0">
+                  {{ "%.2f"|format(tracking.route.distance_remaining_km) if tracking else '0.00' }} km
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="small text-muted mt-3 d-flex justify-content-between align-items-center">
+            <span>Last Updated</span>
+            <strong id="tracking-last-updated" class="text-dark">{{ (tracking.last_updated_at if tracking else order.updated_at)|format_dt }}</strong>
+          </div>
+        </div>
+
+        <div class="surface-card p-4 flex-grow-1">
+          <h2 class="h6 fw-bold mb-3"><i class="bi bi-person-badge text-primary me-2"></i>Delivery Partner</h2>
+          <div id="tracking-partner-card">
+            {% if tracking and tracking.delivery_partner %}
+              {% set partner = tracking.delivery_partner %}
+              <div class="d-flex align-items-center gap-3 mb-2">
+                <img src="{{ partner.avatar_url or url_for('static', filename='img/delivery-partner.svg') }}" alt="{{ partner.name }}" class="rounded-circle border" style="width: 54px; height: 54px; object-fit: cover;" />
+                <div>
+                  <div class="fw-bold">{{ partner.name }}</div>
+                  <span class="badge text-bg-warning text-dark">{{ partner.badge or 'Simulated Demo Partner' }}</span>
+                </div>
+              </div>
+              <div class="small text-secondary">{{ partner.vehicle_type }} &middot; <span class="font-monospace">{{ partner.vehicle_number }}</span></div>
+              <div class="small text-muted">{{ partner.phone }}</div>
+            {% else %}
+              <div class="small text-secondary">Awaiting delivery partner assignment after restaurant confirmation.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="surface-card p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Status Timeline</h2>
+        <ul class="list-unstyled mb-0 d-grid gap-3" id="order-timeline-list">
+          {% for entry in order.status_history|reverse %}
+            <li class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-3 border-bottom">
+              <div>
+                <span class="status-pill {{ entry.status|status_badge }} mb-1">{{ entry.status }}</span>
+                <div class="small text-secondary">{{ entry.note }}</div>
+                {% if entry.actor_name %}
+                  <div class="small text-muted">Updated by {{ entry.actor_name }} ({{ entry.actor_role|default('system') }})</div>
+                {% endif %}
+              </div>
+              <span class="small text-muted text-nowrap">{{ entry.timestamp|format_dt }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div class="surface-card p-4">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-bell text-primary me-2"></i>Notification Delivery Log</h2>
+        {% if order.notification_log %}
+          <div class="d-grid gap-2 small">
+            {% for log in order.notification_log|reverse %}
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded-3 bg-light">
+                <div>
+                  <span class="fw-semibold">{{ log.event }}</span>
+                  <span class="text-secondary">&middot; {{ log.detail }}</span>
+                </div>
+                <span class="badge text-bg-light border text-uppercase">{{ log.status }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No notification events recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="surface-card p-4 mb-4">
+        <h2 class="h5 fw-bold mb-3">Receipt Summary</h2>
+        <div class="d-grid gap-2 pb-3 mb-3 border-bottom">
+          {% for item in order['items'] %}
+            <div class="d-flex justify-content-between small">
+              <span><strong>{{ item.quantity }}&times;</strong> {{ item.name }}</span>
+              <span class="fw-semibold">{{ item.line_total|money(item.currency or order.currency) }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-secondary">Subtotal</span>
+          <span class="fw-semibold">{{ order.subtotal|money(order.currency) }}</span>
+        </div>
+        {% if order.discount_amount %}
+          <div class="d-flex justify-content-between small mb-2 text-success">
+            <span>Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span>
+            <span class="fw-semibold">-{{ order.discount_amount|money(order.currency) }}</span>
+          </div>
+        {% endif %}
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-secondary">Delivery Fee</span>
+          <span class="fw-semibold">{{ "FREE" if order.delivery_fee == 0 else order.delivery_fee|money(order.currency) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-3">
+          <span class="text-secondary">Tax</span>
+          <span class="fw-semibold">{{ order.tax|money(order.currency) }}</span>
+        </div>
+        <hr />
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="fw-bold">Total</span>
+          <span class="h4 fw-bold mb-0">{{ order.total_amount|money(order.currency) }}</span>
+        </div>
+      </div>
+
+      <div class="surface-card p-4">
+        <h2 class="h6 fw-bold mb-3">Delivery &amp; Payment Info</h2>
+        <dl class="row small mb-0 gy-2">
+          <dt class="col-sm-4 text-secondary">Restaurant</dt>
+          <dd class="col-sm-8 mb-0">
+            {{ order.restaurant_name }}
+            {% if restaurant and restaurant.phone %}<div class="text-muted">{{ restaurant.phone }}</div>{% endif %}
+          </dd>
+          <dt class="col-sm-4 text-secondary">Est. Delivery</dt>
+          <dd class="col-sm-8 mb-0">{{ restaurant.delivery_time_mins if restaurant else 25 }} mins</dd>
+          <dt class="col-sm-4 text-secondary">Order ID</dt>
+          <dd class="col-sm-8 mb-0 font-monospace text-break">{{ order.order_id }}</dd>
+          <dt class="col-sm-4 text-secondary">Recipient</dt>
+          <dd class="col-sm-8 mb-0">{{ order.customer_name }}</dd>
+          <dt class="col-sm-4 text-secondary">Phone</dt>
+          <dd class="col-sm-8 mb-0">{{ order.customer_phone }}</dd>
+          <dt class="col-sm-4 text-secondary">Address</dt>
+          <dd class="col-sm-8 mb-0">{{ order.delivery_address }}</dd>
+          <dt class="col-sm-4 text-secondary">Payment</dt>
+          <dd class="col-sm-8 mb-0">
+            {{ order.payment_method }}
+            ({% if order.payment_method == 'Cash on Delivery' and order.payment_status != 'Paid' %}Pending until collection{% else %}{{ order.payment_status }}{% endif %})
+          </dd>
+          {% if payment and payment.gateway_tx_ref %}
+            <dt class="col-sm-4 text-secondary">Payment Ref</dt>
+            <dd class="col-sm-8 mb-0 font-monospace text-break">{{ payment.gateway_tx_ref }}</dd>
+          {% endif %}
+          {% if order.assigned_employee_name %}
+            <dt class="col-sm-4 text-secondary">Assigned Staff</dt>
+            <dd class="col-sm-8 mb-0">{{ order.assigned_employee_name }}</dd>
+          {% endif %}
+          {% if order.notes %}
+            <dt class="col-sm-4 text-secondary">Notes</dt>
+            <dd class="col-sm-8 mb-0">{{ order.notes }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="application/json" id="initial-tracking-json">{{ tracking|tojson }}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
+{% endblock %}

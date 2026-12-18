@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}{{ restaurant.name }} Menu — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <div class="mb-3">
+    <a href="{{ url_for('main.restaurants') }}" class="text-decoration-none small fw-semibold text-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Back to all restaurants
+    </a>
+  </div>
+
+  <div class="surface-card overflow-hidden mb-4">
+    <div class="row g-0 align-items-center">
+      <div class="col-lg-5 position-relative">
+        <img
+          src="{{ restaurant.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+          data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+          alt="{{ restaurant.name }}"
+          class="w-100"
+          style="height: 270px; object-fit: cover;"
+        />
+        {% if current_user and current_user.role == 'customer' %}
+          <button
+            type="button"
+            class="favorite-btn position-absolute top-0 start-0 m-3 shadow-sm js-favorite-btn {% if restaurant.restaurant_id in fav_rests %}is-favorited{% endif %}"
+            data-kind="restaurant"
+            data-target-id="{{ restaurant.restaurant_id }}"
+            aria-label="Favorite restaurant"
+          >
+            <i class="bi {{ 'bi-heart-fill' if restaurant.restaurant_id in fav_rests else 'bi-heart' }}"></i>
+          </button>
+        {% endif %}
+      </div>
+      <div class="col-lg-7 p-4 p-lg-5">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span class="badge rounded-pill" style="background: var(--brand-primary-soft); color: var(--brand-primary-dark);">{{ restaurant.cuisine }}</span>
+          <span class="badge text-bg-light border"><i class="bi bi-star-fill text-warning me-1"></i>{{ "%.1f"|format(restaurant.rating) }}</span>
+          <span class="badge text-bg-light border"><i class="bi bi-clock me-1 text-primary"></i>{{ restaurant.delivery_time_mins }} mins delivery</span>
+        </div>
+        <h1 class="h2 fw-bold mb-2">{{ restaurant.name }}</h1>
+        <p class="text-secondary mb-3">{{ restaurant.description }}</p>
+        <div class="d-flex flex-wrap gap-4 small text-muted">
+          {% if restaurant.address %}<span><i class="bi bi-geo-alt me-1"></i>{{ restaurant.address }}</span>{% endif %}
+          {% if restaurant.phone %}<span><i class="bi bi-telephone me-1"></i>{{ restaurant.phone }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="surface-card p-3 p-md-4 mb-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-6 d-flex flex-wrap gap-2">
+        <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id, q=active_search, diet=active_diet or None) }}" class="filter-pill {% if not active_category %}active{% endif %}">All Dishes</a>
+        {% for cat in menu_categories %}
+          <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id, category=cat, q=active_search, diet=active_diet or None) }}" class="filter-pill {% if active_category|lower == cat|lower %}active{% endif %}">{{ cat }}</a>
+        {% endfor %}
+      </div>
+      <div class="col-lg-6">
+        <div class="d-flex align-items-center gap-2 justify-content-lg-end flex-wrap">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Dietary preference filter">
+            <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id, category=active_category or None, q=active_search or None) }}" class="filter-pill {% if not active_diet %}active{% endif %}">All</a>
+            <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id, category=active_category or None, q=active_search or None, diet='veg') }}" class="filter-pill {% if active_diet == 'veg' %}active{% endif %}">Veg</a>
+            <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id, category=active_category or None, q=active_search or None, diet='nonveg') }}" class="filter-pill {% if active_diet == 'nonveg' %}active{% endif %}">Non-Veg</a>
+          </div>
+          <form method="GET" action="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id) }}" class="d-flex align-items-center gap-2">
+            {% if active_category %}<input type="hidden" name="category" value="{{ active_category }}" />{% endif %}
+            {% if active_diet %}<input type="hidden" name="diet" value="{{ active_diet }}" />{% endif %}
+            <div class="input-group" style="max-width: 240px;">
+              <input type="text" name="q" value="{{ active_search }}" class="form-control form-control-sm rounded-start-3" placeholder="Filter menu..." aria-label="Filter menu dishes" />
+              <button class="btn btn-brand btn-sm" type="submit"><i class="bi bi-search"></i></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if menu_by_category %}
+    {% for category_name, dishes in menu_by_category.items() %}
+      <section class="mb-5">
+        <h2 class="h4 fw-bold mb-3">{{ category_name }}</h2>
+        <div class="row g-4">
+          {% for dish in dishes %}
+            <div class="col-md-6 col-lg-4">
+              <div class="surface-card surface-card-hover overflow-hidden h-100 d-flex flex-column">
+                <div class="position-relative">
+                  <img
+                    src="{{ dish.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                    data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                    alt="{{ dish.name }}"
+                    class="dish-card-img"
+                  />
+                  <span class="badge text-bg-dark position-absolute top-0 end-0 m-3"><i class="bi bi-clock me-1"></i>{{ dish.prep_time_mins or 20 }}m</span>
+                  {% if dish.is_featured %}
+                    <span class="badge bg-warning text-dark position-absolute bottom-0 end-0 m-3 fw-semibold"><i class="bi bi-star-fill me-1"></i>Featured</span>
+                  {% endif %}
+                  {% if dish.discounted_price %}
+                    <span class="badge bg-danger position-absolute bottom-0 start-0 m-3">Deal</span>
+                  {% else %}
+                    <span class="badge bg-success position-absolute bottom-0 start-0 m-3">{{ 'Available' if dish.is_available else 'Unavailable' }}</span>
+                  {% endif %}
+                  {% if current_user and current_user.role == 'customer' %}
+                    <button
+                      type="button"
+                      class="favorite-btn position-absolute top-0 start-0 m-3 shadow-sm js-favorite-btn {% if dish.item_id in fav_items %}is-favorited{% endif %}"
+                      data-kind="item"
+                      data-target-id="{{ dish.item_id }}"
+                      aria-label="Favorite dish"
+                    >
+                      <i class="bi {{ 'bi-heart-fill' if dish.item_id in fav_items else 'bi-heart' }}"></i>
+                    </button>
+                  {% endif %}
+                </div>
+
+                <div class="p-4 flex-grow-1 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      {% if dish.is_veg %}
+                        <span class="diet-badge diet-badge-veg"><i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i>Veg</span>
+                      {% else %}
+                        <span class="diet-badge diet-badge-nonveg"><i class="bi bi-triangle-fill" style="font-size: 0.45rem;"></i>Non-Veg</span>
+                      {% endif %}
+                      <span class="small text-muted">{{ dish.category }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                      <h3 class="h5 fw-bold mb-0">{{ dish.name }}</h3>
+                      {% if dish.review_count and dish.rating %}
+                        <span class="badge text-bg-light border fw-semibold flex-shrink-0">
+                          <i class="bi bi-star-fill text-warning me-1"></i>{{ "%.1f"|format(dish.rating) }} ({{ dish.review_count }})
+                        </span>
+                      {% endif %}
+                    </div>
+                    <div class="small fw-semibold mb-1" style="color: var(--brand-primary);">{{ restaurant.name }}</div>
+                    <p class="small text-secondary mb-3">{{ dish.description }}</p>
+                  </div>
+
+                  <div>
+                    <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                      <div>
+                        <span class="h5 fw-bold mb-0">{{ dish.effective_price|money(dish.currency) }}</span>
+                        {% if dish.discounted_price %}
+                          <span class="price-strike ms-1">{{ dish.price|money(dish.currency) }}</span>
+                        {% endif %}
+                      </div>
+                      <button type="button" class="btn btn-brand btn-sm px-3 js-add-to-cart" data-item-id="{{ dish.item_id }}">
+                        <i class="bi bi-plus-lg me-1"></i>Add to Cart
+                      </button>
+                    </div>
+                    {% if current_user and current_user.role == 'customer' %}
+                      <div class="mt-2">
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary" data-bs-toggle="collapse" data-bs-target="#reviewForm-{{ dish.item_id }}">
+                          <i class="bi bi-star me-1"></i>Rate Dish
+                        </button>
+                        <div class="collapse mt-2" id="reviewForm-{{ dish.item_id }}">
+                          <form method="POST" action="{{ url_for('main.review_dish', restaurant_id=restaurant.restaurant_id, item_id=dish.item_id) }}" class="d-flex gap-1 align-items-center">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                            <select name="rating" class="form-select form-select-sm" style="max-width: 78px;" required aria-label="Dish star rating">
+                              <option value="5">5★</option>
+                              <option value="4">4★</option>
+                              <option value="3">3★</option>
+                              <option value="2">2★</option>
+                              <option value="1">1★</option>
+                            </select>
+                            <input type="text" name="comment" class="form-control form-control-sm" placeholder="Short review..." maxlength="200" />
+                            <button type="submit" class="btn btn-soft-dark btn-sm">Post</button>
+                          </form>
+                        </div>
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  {% else %}
+    <div class="surface-card p-5 text-center">
+      <h2 class="h4 fw-bold">No matching dishes on this menu</h2>
+      <p class="text-secondary mb-3">Try resetting your menu search or vegetarian filter.</p>
+      <a href="{{ url_for('main.restaurant_detail', restaurant_id=restaurant.restaurant_id) }}" class="btn btn-brand">Show Full Menu</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Live Delivery Map — Savorya{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1"><i class="bi bi-map-fill text-primary me-2"></i>Savorya Delivery Map</h1>
+      <p class="text-secondary small mb-0">Explore active Savorya partner kitchens and track your live route on OpenStreetMap.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if active_tracking %}
+        <a href="{{ url_for('orders.track_order', order_id=active_tracking.order_id) }}" class="btn btn-brand btn-sm px-3">
+          <i class="bi bi-broadcast-pin me-1"></i>Open Active Order Tracker (#{{ active_tracking.order_id[:8]|upper }})
+        </a>
+      {% else %}
+        <a href="{{ url_for('main.restaurants') }}" class="btn btn-brand btn-sm px-3">
+          <i class="bi bi-shop me-1"></i>Browse Restaurants
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="surface-card p-4">
+        <div id="coverage-leaflet-map" class="delivery-map-container" style="height: 430px;"></div>
+        <div class="small text-secondary mt-3 d-flex flex-wrap gap-3">
+          <span><i class="bi bi-shop text-dark me-1"></i>Partner Kitchen ({{ kitchen_pins|length }} active)</span>
+          {% if active_tracking %}
+            <span><i class="bi bi-house-heart-fill text-success me-1"></i>Your Delivery Location</span>
+            <span><i class="bi bi-scooter text-primary me-1"></i>Demo Partner ({{ active_tracking.route.eta_minutes }} mins ETA)</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      {% if active_tracking %}
+        <div class="surface-card p-4 mb-4 border-primary border-opacity-25">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold small">Active Order #{{ active_tracking.order_id[:8]|upper }}</span>
+            <span class="status-pill {{ active_tracking.status|status_badge }}">{{ active_tracking.status }}</span>
+          </div>
+          <div class="small text-secondary mb-2">
+            {{ active_tracking.restaurant.name }} &middot; {{ active_tracking.route.distance_remaining_km }} km left &middot; {{ active_tracking.route.eta_minutes }} mins ETA
+          </div>
+          <a href="{{ url_for('orders.track_order', order_id=active_tracking.order_id) }}" class="btn btn-brand btn-sm w-100">
+            Track Live Delivery
+          </a>
+        </div>
+      {% endif %}
+
+      <div class="surface-card p-4">
+        <h2 class="h6 fw-bold mb-3">Partner Kitchen Locations</h2>
+        <div class="d-grid gap-2">
+          {% for k in kitchen_pins %}
+            <a href="{{ url_for('main.restaurant_detail', restaurant_id=k.restaurant_id) }}" class="p-3 rounded-4 border text-decoration-none text-reset d-flex justify-content-between align-items-center gap-2 hover-shadow-sm">
+              <div>
+                <div class="fw-bold small">{{ k.name }}</div>
+                <div class="small text-secondary">{{ k.address or k.cuisine }}</div>
+              </div>
+              <span class="badge text-bg-light border text-nowrap">{{ k.delivery_time_mins }}m</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="application/json" id="kitchen-pins-json">{{ kitchen_pins|tojson }}</script>
+<script type="application/json" id="active-map-tracking-json">{{ active_tracking|tojson }}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const mapEl = document.getElementById("coverage-leaflet-map");
+    if (!mapEl || typeof L === "undefined") return;
+    const pins = JSON.parse(document.getElementById("kitchen-pins-json").textContent || "[]");
+    const active = JSON.parse(document.getElementById("active-map-tracking-json").textContent || "null");
+
+    const map = L.map(mapEl, { scrollWheelZoom: false }).setView([40.731, -73.993], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    const bounds = [];
+    pins.forEach((p) => {
+      if (!Array.isArray(p.coords)) return;
+      bounds.push(p.coords);
+      L.marker(p.coords, {
+        icon: L.divIcon({
+          className: "savorya-custom-div-icon",
+          html: '<div class="savorya-map-marker savorya-marker-restaurant"><i class="bi bi-shop"></i></div>',
+          iconSize: [38, 38],
+          iconAnchor: [19, 19],
+        }),
+      })
+        .addTo(map)
+        .bindPopup(`<strong>${p.name}</strong><br><small>${p.address || p.cuisine}</small><br><a href="/restaurants/${encodeURIComponent(p.restaurant_id)}">View Menu &rarr;</a>`);
+    });
+
+    if (active && active.route && Array.isArray(active.route.points) && active.route.points.length >= 2) {
+      L.polyline(active.route.points, { color: "#ea580c", weight: 4, dashArray: "7,7" }).addTo(map);
+      if (active.customer && Array.isArray(active.customer.coords)) {
+        bounds.push(active.customer.coords);
+        L.marker(active.customer.coords, {
+          icon: L.divIcon({
+            className: "savorya-custom-div-icon",
+            html: '<div class="savorya-map-marker savorya-marker-customer"><i class="bi bi-house-heart-fill"></i></div>',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19],
+          }),
+        }).addTo(map).bindPopup(`<strong>Delivery Address</strong><br><small>${active.customer.delivery_address}</small>`);
+      }
+      if (active.route.current_coords) {
+        L.marker(active.route.current_coords, {
+          icon: L.divIcon({
+            className: "savorya-custom-div-icon",
+            html: '<div class="savorya-map-marker savorya-marker-partner"><i class="bi bi-scooter"></i></div>',
+            iconSize: [42, 42],
+            iconAnchor: [21, 21],
+          }),
+        }).addTo(map).bindPopup(`<strong>Active Order #${active.order_id.slice(0, 8).toUpperCase()}</strong><br><small>${active.status}</small>`);
+      }
+    }
+
+    if (bounds.length) {
+      map.fitBounds(L.latLngBounds(bounds), { padding: [40, 40], maxZoom: 15 });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Payments &amp; Refunds — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Payments &amp; Refunds</h1>
+    <p class="text-secondary small mb-0">Server-verified transactions across Cash on Delivery, HMAC Sandbox (Mock), and Razorpay.</p>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('admin.payments') }}" class="filter-pill {% if not active_status %}active{% endif %}">All Transactions</a>
+  {% for st in ['Paid', 'Pending', 'Initiated', 'Failed', 'Cancelled', 'Refund Pending', 'Refunded'] %}
+    <a href="{{ url_for('admin.payments', status=st) }}" class="filter-pill {% if active_status == st %}active{% endif %}">{{ st }}</a>
+  {% endfor %}
+</div>
+
+<div class="surface-card p-4">
+  {% if payments %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Receipt / Tx Ref</th>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Method / Gateway</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Timestamp</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in payments %}
+            <tr>
+              <td>
+                <div class="fw-bold font-monospace">{{ p.receipt_number or '—' }}</div>
+                <div class="text-muted font-monospace" style="font-size: 0.78rem;">{{ p.gateway_tx_ref or p.payment_id[:12]|upper }}</div>
+              </td>
+              <td>
+                <a href="{{ url_for('admin.order_detail', order_id=p.order_id) }}" class="fw-bold text-decoration-none">
+                  #{{ p.order_id[:8]|upper }}
+                </a>
+              </td>
+              <td>
+                <div class="fw-semibold">{{ p.customer_name }}</div>
+                <div class="text-muted">{{ p.customer_email }}</div>
+              </td>
+              <td>
+                <div>{{ p.payment_method }}</div>
+                <span class="badge bg-light text-secondary border">{{ p.gateway_provider|default('sandbox')|upper }} ({{ p.gateway_mode|default('mock')|upper }})</span>
+              </td>
+              {% set pay_curr = p.currency|default('USD') %}
+              {% set pay_sym = '₹' if pay_curr == 'INR' else ('$' if pay_curr == 'USD' else pay_curr ~ ' ') %}
+              <td class="fw-bold">{{ pay_sym }}{{ "%.2f"|format(p.amount) }} <span class="text-muted fw-normal">{{ pay_curr }}</span></td>
+              <td>
+                <span class="status-pill {{ p.status|status_badge }}">{{ p.status }}</span>
+                {% if p.refund_reason %}
+                  <div class="text-muted mt-1" style="font-size: 0.75rem;">{{ p.refund_reason }}</div>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ (p.verified_at or p.paid_at or p.created_at)|format_dt }}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-2">
+                  <a href="{{ url_for('admin.order_detail', order_id=p.order_id) }}" class="btn btn-soft-dark btn-sm">Inspect / Refund</a>
+                  {% if p.status in ['Paid', 'Refund Pending', 'Refunded'] or (p.payment_method == 'Cash on Delivery' and p.status == 'Pending') %}
+                    <a href="{{ url_for('orders.download_receipt_pdf', order_id=p.order_id) }}" class="btn btn-outline-primary btn-sm" title="Download PDF Receipt">
+                      <i class="bi bi-file-earmark-pdf"></i>
+                    </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No payment transactions match this filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

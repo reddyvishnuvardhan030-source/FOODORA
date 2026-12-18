@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+  <title>{% block title %}Savorya — Next-Gen Cloud Food Delivery{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet" />
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <script>
+    if (localStorage.getItem("savorya_sidebar_collapsed") === "1") {
+      document.body.classList.add("sidebar-collapsed");
+    }
+  </script>
+  <nav class="navbar navbar-expand-lg sticky-top navbar-savorya py-2" id="savorya-topbar">
+    <div class="container-fluid px-lg-4">
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-soft-dark btn-sm d-lg-none" id="mobile-sidebar-toggle-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#savoryaMobileSidebar" aria-controls="savoryaMobileSidebar" aria-label="Open left navigation menu">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold font-display text-dark me-0" href="{{ url_for('main.index') }}">
+          <span class="navbar-brand-mark"><i class="bi bi-fire"></i></span>
+          <span>Savorya</span>
+        </a>
+      </div>
+
+      <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNavbar">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-lg-1">
+          <li class="nav-item">
+            <a class="nav-link nav-link-pill {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">
+              Home
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-pill {% if request.endpoint in ['main.restaurants', 'main.restaurant_detail'] %}active{% endif %}" href="{{ url_for('main.restaurants') }}">
+              Restaurants
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-pill" href="{{ url_for('main.index') }}#categories">
+              Categories
+            </a>
+          </li>
+          {% if current_user and current_user.role == 'customer' %}
+            <li class="nav-item">
+              <a class="nav-link nav-link-pill {% if request.endpoint in ['orders.order_history', 'orders.track_order'] %}active{% endif %}" href="{{ url_for('orders.order_history') }}">
+                My Orders
+              </a>
+            </li>
+          {% elif current_user and current_user.role == 'employee' %}
+            <li class="nav-item">
+              <a class="nav-link nav-link-pill" href="{{ url_for('employee.dashboard') }}">
+                Staff Portal
+              </a>
+            </li>
+          {% elif current_user and current_user.role == 'admin' %}
+            <li class="nav-item">
+              <a class="nav-link nav-link-pill" href="{{ url_for('admin.dashboard') }}">
+                Admin Console
+              </a>
+            </li>
+          {% endif %}
+        </ul>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          {% if not current_user or current_user.role == 'customer' %}
+            <a href="{{ url_for('cart.view_cart') }}" class="btn btn-soft-dark d-inline-flex align-items-center gap-2 px-3 py-2 position-relative">
+              <i class="bi bi-bag-check-fill text-primary"></i>
+              <span>Cart</span>
+              <span id="nav-cart-badge" class="badge rounded-pill text-bg-danger {% if not cart_count %}d-none{% endif %}">{{ cart_count }}</span>
+            </a>
+          {% endif %}
+
+          {% if current_user %}
+            <div class="dropdown">
+              <button class="btn btn-soft-dark dropdown-toggle d-inline-flex align-items-center gap-2 px-3 py-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-person-circle text-primary"></i>
+                <span class="fw-semibold">{{ current_user.full_name }}</span>
+                {% if current_user.role == 'admin' %}
+                  <span class="badge text-bg-warning">Admin</span>
+                {% elif current_user.role == 'employee' %}
+                  <span class="badge text-bg-info">Staff</span>
+                {% endif %}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2 mt-2">
+                {% if current_user.role == 'admin' %}
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2 fw-semibold text-primary" href="{{ url_for('admin.dashboard') }}">
+                      <i class="bi bi-speedometer2 me-2"></i>Admin Console
+                    </a>
+                  </li>
+                {% elif current_user.role == 'employee' %}
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2 fw-semibold text-primary" href="{{ url_for('employee.dashboard') }}">
+                      <i class="bi bi-briefcase me-2"></i>Employee Workspace
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2" href="{{ url_for('employee.profile') }}">
+                      <i class="bi bi-person-badge me-2 text-muted"></i>My Staff Profile
+                    </a>
+                  </li>
+                {% else %}
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2" href="{{ url_for('orders.order_history') }}">
+                      <i class="bi bi-receipt me-2 text-muted"></i>My Orders
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2" href="{{ url_for('auth.profile') }}#favorites">
+                      <i class="bi bi-heart me-2 text-danger"></i>Favorites
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item rounded-3 py-2" href="{{ url_for('auth.profile') }}">
+                      <i class="bi bi-sliders me-2 text-muted"></i>Profile &amp; Receipts
+                    </a>
+                  </li>
+                {% endif %}
+                <li><hr class="dropdown-divider my-1" /></li>
+                <li>
+                  <form method="POST" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="dropdown-item rounded-3 py-2 text-danger fw-medium">
+                      <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                    </button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          {% else %}
+            {% if cart_count > 0 %}
+              <a class="btn btn-soft-dark px-3 py-2" href="{{ url_for('auth.login', next=url_for('orders.checkout')) }}">Sign In</a>
+              <a class="btn btn-brand px-3 py-2" href="{{ url_for('auth.register', next=url_for('orders.checkout')) }}">Create Account</a>
+            {% else %}
+              <a class="btn btn-soft-dark px-3 py-2" href="{{ url_for('auth.login') }}">Sign In</a>
+              <a class="btn btn-brand px-3 py-2" href="{{ url_for('auth.register') }}">Create Account</a>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  {% set is_category_view = request.endpoint == 'main.restaurants' and request.args.get('category') %}
+  {% if current_user and current_user.role == 'admin' %}
+    {% set sidebar_section_title = 'Admin Menu' %}
+    {% set sidebar_items = [
+      {'key': 'admin_dashboard', 'label': 'Admin Dashboard', 'icon': 'bi-speedometer2', 'href': url_for('admin.dashboard'), 'active': request.endpoint == 'admin.dashboard'},
+      {'key': 'admin_orders', 'label': 'Customer Orders', 'icon': 'bi-receipt-cutoff', 'href': url_for('admin.orders'), 'active': request.endpoint in ['admin.orders', 'admin.order_detail']},
+      {'key': 'admin_payments', 'label': 'Payments & Refunds', 'icon': 'bi-credit-card', 'href': url_for('admin.payments'), 'active': request.endpoint == 'admin.payments'},
+      {'key': 'admin_restaurants', 'label': 'Manage Restaurants', 'icon': 'bi-shop', 'href': url_for('admin.restaurants'), 'active': request.endpoint in ['admin.restaurants', 'admin.edit_restaurant']},
+      {'key': 'admin_menu', 'label': 'Menu Items', 'icon': 'bi-egg-fried', 'href': url_for('admin.menu_items'), 'active': request.endpoint in ['admin.menu_items', 'admin.edit_menu_item']},
+      {'key': 'admin_categories', 'label': 'Categories', 'icon': 'bi-tags-fill', 'href': url_for('admin.categories'), 'active': request.endpoint == 'admin.categories'},
+      {'key': 'admin_coupons', 'label': 'Coupons', 'icon': 'bi-ticket-perforated', 'href': url_for('admin.coupons'), 'active': request.endpoint == 'admin.coupons'},
+      {'key': 'admin_employees', 'label': 'Employees', 'icon': 'bi-person-badge', 'href': url_for('admin.employees'), 'active': request.endpoint in ['admin.employees', 'admin.edit_employee']},
+      {'key': 'admin_customers', 'label': 'Customers', 'icon': 'bi-people', 'href': url_for('admin.customers'), 'active': request.endpoint == 'admin.customers'},
+      {'key': 'admin_settings', 'label': 'Tax & Settings', 'icon': 'bi-sliders', 'href': url_for('admin.settings'), 'active': request.endpoint == 'admin.settings'},
+      {'key': 'admin_audit', 'label': 'Audit Logs', 'icon': 'bi-journal-check', 'href': url_for('admin.audit_logs'), 'active': request.endpoint == 'admin.audit_logs'},
+      {'key': 'delivery_map', 'label': 'Delivery Map', 'icon': 'bi-map-fill', 'href': url_for('main.delivery_map'), 'active': request.endpoint == 'main.delivery_map'},
+      {'key': 'storefront', 'label': 'Storefront', 'icon': 'bi-house-fill', 'href': url_for('main.index'), 'active': request.endpoint == 'main.index'}
+    ] %}
+  {% elif current_user and current_user.role == 'employee' %}
+    {% set sidebar_section_title = 'Staff Menu' %}
+    {% set sidebar_items = [
+      {'key': 'employee_dashboard', 'label': 'Work Dashboard', 'icon': 'bi-briefcase-fill', 'href': url_for('employee.dashboard'), 'active': request.endpoint == 'employee.dashboard'},
+      {'key': 'employee_orders', 'label': 'Assigned Orders', 'icon': 'bi-receipt-cutoff', 'href': url_for('employee.orders'), 'active': request.endpoint in ['employee.orders', 'employee.order_detail']},
+      {'key': 'employee_menu', 'label': 'Kitchen Menu', 'icon': 'bi-journal-text', 'href': url_for('employee.view_menu'), 'active': request.endpoint == 'employee.view_menu'},
+      {'key': 'restaurants', 'label': 'Restaurants', 'icon': 'bi-shop', 'href': url_for('main.restaurants'), 'active': request.endpoint in ['main.restaurants', 'main.restaurant_detail']},
+      {'key': 'delivery_map', 'label': 'Delivery Map', 'icon': 'bi-map-fill', 'href': url_for('main.delivery_map'), 'active': request.endpoint == 'main.delivery_map'},
+      {'key': 'employee_profile', 'label': 'My Profile', 'icon': 'bi-person-badge-fill', 'href': url_for('employee.profile'), 'active': request.endpoint == 'employee.profile'},
+      {'key': 'support', 'label': 'Help & Support', 'icon': 'bi-life-preserver', 'href': url_for('main.support'), 'active': request.endpoint == 'main.support'},
+      {'key': 'storefront', 'label': 'Storefront', 'icon': 'bi-house-fill', 'href': url_for('main.index'), 'active': request.endpoint == 'main.index'}
+    ] %}
+  {% else %}
+    {% set sidebar_section_title = 'Navigation' %}
+    {% set sidebar_items = [
+      {'key': 'dashboard', 'label': 'Dashboard', 'icon': 'bi-grid-1x2-fill', 'href': url_for('main.index'), 'active': request.endpoint == 'main.index'},
+      {'key': 'orders', 'label': 'My Orders', 'icon': 'bi-bag-check-fill', 'href': url_for('orders.order_history'), 'active': request.endpoint == 'orders.order_history'},
+      {'key': 'tracking', 'label': 'Live Order Tracking', 'icon': 'bi-broadcast-pin', 'href': url_for('orders.live_tracking'), 'active': request.endpoint == 'orders.track_order', 'live_dot': active_tracking_order_id},
+      {'key': 'restaurants', 'label': 'Restaurants', 'icon': 'bi-shop', 'href': url_for('main.restaurants'), 'active': request.endpoint in ['main.restaurants', 'main.restaurant_detail'] and not is_category_view},
+      {'key': 'categories', 'label': 'Food Categories', 'icon': 'bi-tags-fill', 'href': url_for('main.index') ~ '#categories', 'active': is_category_view},
+      {'key': 'cart', 'label': 'Cart', 'icon': 'bi-cart3', 'href': url_for('cart.view_cart'), 'active': request.endpoint in ['cart.view_cart', 'orders.checkout'], 'badge': cart_count},
+      {'key': 'profile', 'label': 'My Profile', 'icon': 'bi-person-circle', 'href': url_for('auth.profile'), 'active': request.endpoint == 'auth.profile'},
+      {'key': 'delivery_map', 'label': 'Delivery Map', 'icon': 'bi-map-fill', 'href': url_for('main.delivery_map'), 'active': request.endpoint == 'main.delivery_map'},
+      {'key': 'support', 'label': 'Help & Support', 'icon': 'bi-life-preserver', 'href': url_for('main.support'), 'active': request.endpoint == 'main.support'},
+      {'key': 'settings', 'label': 'Settings', 'icon': 'bi-gear-fill', 'href': url_for('auth.profile') ~ '#account-settings', 'active': False}
+    ] %}
+  {% endif %}
+
+  {% macro render_sidebar_nav(items, badge_id) %}
+    <nav class="d-grid gap-1" aria-label="Sidebar links">
+      {% for item in items %}
+        <a
+          href="{{ item.href }}"
+          title="{{ item.label }}"
+          data-sidebar-key="{{ item.key }}"
+          class="sidebar-nav-link {% if item.active %}active{% endif %}"
+        >
+          <i class="bi {{ item.icon }}"></i>
+          <span class="sidebar-label">{{ item.label }}</span>
+          {% if item.get('badge') is not none %}
+            <span id="{{ badge_id }}" class="badge rounded-pill text-bg-danger sidebar-cart-pill {% if not item.badge %}d-none{% endif %}">{{ item.badge }}</span>
+          {% elif item.get('live_dot') %}
+            <span class="sidebar-live-dot" title="Active delivery in progress"></span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+  {% endmacro %}
+
+  <aside id="savorya-left-sidebar" class="app-left-sidebar d-none d-lg-flex flex-column no-print" aria-label="Left Vertical Sidebar">
+    <div class="sidebar-header-row">
+      <span class="sidebar-section-label">{{ sidebar_section_title }}</span>
+      <button type="button" id="sidebar-collapse-btn" class="sidebar-collapse-btn" aria-label="Toggle sidebar width" aria-expanded="true" title="Expand / Collapse Sidebar">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+    </div>
+    <div class="flex-grow-1">
+      {{ render_sidebar_nav(sidebar_items, 'sidebar-cart-badge') }}
+    </div>
+  </aside>
+
+  <div class="offcanvas offcanvas-start app-mobile-drawer d-lg-none no-print" tabindex="-1" id="savoryaMobileSidebar" aria-labelledby="savoryaMobileSidebarLabel">
+    <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+      <div class="d-flex align-items-center gap-2" id="savoryaMobileSidebarLabel">
+        <span class="navbar-brand-mark"><i class="bi bi-fire"></i></span>
+        <span class="fw-bold font-display text-white">Savorya</span>
+      </div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close navigation menu"></button>
+    </div>
+    <div class="offcanvas-body">
+      {{ render_sidebar_nav(sidebar_items, 'mobile-sidebar-cart-badge') }}
+    </div>
+  </div>
+
+  <div class="app-shell-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% set ns = namespace(alerts=[], toasts=[]) %}
+      {% for category, msg in messages %}
+        {% if category in ['danger', 'warning'] %}
+          {% set ns.alerts = ns.alerts + [(category, msg)] %}
+        {% else %}
+          {% set ns.toasts = ns.toasts + [(category, msg)] %}
+        {% endif %}
+      {% endfor %}
+
+      {% if ns.alerts %}
+        <div class="container mt-3 no-print">
+          {% for category, msg in ns.alerts %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show rounded-4 shadow-sm border-0 mb-2" role="alert">
+              <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3 no-print" style="z-index: 1090; margin-top: 64px;">
+        {% for category, msg in ns.toasts %}
+          <div class="toast align-items-center text-bg-{{ 'success' if category == 'success' else 'dark' }} border-0 shadow-lg js-flash-toast" role="alert" aria-live="polite" aria-atomic="true">
+            <div class="d-flex">
+              <div class="toast-body fw-medium">
+                <i class="bi {{ 'bi-check-circle-fill' if category == 'success' else 'bi-info-circle-fill' }} me-2"></i>{{ msg }}
+              </div>
+              <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endwith %}
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer-savorya py-5 mt-5">
+      <div class="container">
+        <div class="row gy-4 align-items-center">
+          <div class="col-lg-5">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="navbar-brand-mark"><i class="bi bi-fire"></i></span>
+              <span class="h5 mb-0 fw-bold text-white font-display">Savorya</span>
+            </div>
+            <p class="small text-secondary mb-0">
+              Enterprise cloud-native food delivery platform built with Python Flask, Bootstrap 5, Amazon DynamoDB, IAM, SNS, and EC2.
+            </p>
+          </div>
+          <div class="col-lg-5">
+            <div class="d-flex gap-3 small flex-wrap">
+              <a href="{{ url_for('main.index') }}">Home</a>
+              <a href="{{ url_for('main.restaurants') }}">Restaurants</a>
+              <a href="{{ url_for('main.delivery_map') }}">Delivery Map</a>
+              <a href="{{ url_for('main.support') }}">Help &amp; Support</a>
+              <a href="{{ url_for('employee.login') }}">Employee Portal</a>
+              <a href="{{ url_for('admin.login') }}">Admin Portal</a>
+              <a href="{{ url_for('main.health') }}">System Health</a>
+            </div>
+          </div>
+          <div class="col-lg-2 text-lg-end small text-secondary">
+            <span>&copy; 2026 Savorya</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal fade" id="cartConflictModal" tabindex="-1" aria-labelledby="cartConflictModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0 shadow-lg">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="cartConflictModalLabel">Start a new cart?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-secondary" id="cart-conflict-message">
+          Your cart contains items from another restaurant.
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-soft-dark" data-bs-dismiss="modal">Keep Current Cart</button>
+          <button type="button" class="btn btn-brand" id="confirm-cart-replace-btn">Start New Cart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/cart.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,74 @@
+{% extends "employee/base_employee.html" %}
+{% block title %}My Staff Profile — Savorya Staff{% endblock %}
+
+{% block employee_content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold mb-1">Employee Profile</h1>
+  <p class="text-secondary small mb-0">Update your contact details, photo, or password. Role and ID assignments are managed by administrators.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="surface-card p-4">
+      <form method="POST" action="{{ url_for('employee.profile') }}" enctype="multipart/form-data" data-loading>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="profile" />
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Employee ID</label>
+            <input type="text" class="form-control form-control-modern bg-light" value="{{ employee.employee_id }}" disabled />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Assigned Role</label>
+            <input type="text" class="form-control form-control-modern bg-light" value="{{ employee.employee_role }}" disabled />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Full Name</label>
+            <input type="text" name="full_name" class="form-control form-control-modern" value="{{ employee.full_name }}" required />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Phone</label>
+            <input type="tel" name="phone" class="form-control form-control-modern" value="{{ employee.phone }}" required />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Upload Profile Photo</label>
+            <input type="file" name="profile_photo_file" class="form-control form-control-modern" accept=".png,.jpg,.jpeg,.webp,.gif" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Or Photo URL</label>
+            <input type="text" name="profile_photo_url" class="form-control form-control-modern" value="{{ employee.profile_photo_url }}" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Responsibilities</label>
+            <input type="text" class="form-control form-control-modern bg-light" value="{{ employee.responsibilities }}" disabled />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-brand px-4" data-loading-text="Saving...">Save Profile</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="surface-card p-4">
+      <h2 class="h6 fw-bold mb-3">Change Password</h2>
+      <form method="POST" action="{{ url_for('employee.profile') }}" data-loading>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="password" />
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Current Password</label>
+          <input type="password" name="current_password" class="form-control form-control-modern" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">New Password</label>
+          <input type="password" name="new_password" class="form-control form-control-modern" minlength="8" required />
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold">Confirm Password</label>
+          <input type="password" name="confirm_password" class="form-control form-control-modern" minlength="8" required />
+        </div>
+        <button type="submit" class="btn btn-soft-dark w-100" data-loading-text="Updating...">Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

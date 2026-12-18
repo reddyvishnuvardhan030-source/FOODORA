@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Payment Verification — Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row g-4 justify-content-center">
+    <div class="col-lg-5">
+      <div class="surface-card p-4 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 fw-bold mb-0">Order Summary</h2>
+          <span class="badge rounded-pill" style="background: var(--brand-primary-soft); color: var(--brand-primary-dark);">{{ order.restaurant_name }}</span>
+        </div>
+
+        <div class="d-grid gap-2 pb-3 mb-3 border-bottom small">
+          {% for item in order['items'] %}
+            <div class="d-flex justify-content-between gap-2">
+              <span><strong>{{ item.quantity }}&times;</strong> {{ item.name }}</span>
+              <span class="fw-semibold">{{ item.line_total|money(item.currency or order.currency) }}</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Subtotal</span><span>{{ order.subtotal|money(order.currency) }}</span></div>
+        {% if order.discount_amount %}
+          <div class="d-flex justify-content-between small mb-1 text-success"><span>Discount{% if order.coupon_code %} ({{ order.coupon_code }}){% endif %}</span><span>-{{ order.discount_amount|money(order.currency) }}</span></div>
+        {% endif %}
+        <div class="d-flex justify-content-between small mb-1"><span class="text-secondary">Delivery Charge</span><span>{{ "FREE" if order.delivery_fee == 0 else order.delivery_fee|money(order.currency) }}</span></div>
+        <div class="d-flex justify-content-between small mb-3"><span class="text-secondary">Tax</span><span>{{ order.tax|money(order.currency) }}</span></div>
+
+        <div class="p-3 rounded-4 bg-light small">
+          <div class="fw-semibold mb-1"><i class="bi bi-geo-alt me-1 text-primary"></i>Delivery To</div>
+          <div>{{ order.customer_name }} &middot; {{ order.customer_phone }}</div>
+          <div class="text-secondary">{{ order.delivery_address }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card p-4 p-lg-5 animate-fade-up">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <span class="badge text-bg-warning fw-semibold px-3 py-2">
+            <i class="bi bi-flask me-1"></i>SANDBOX TEST GATEWAY — NO REAL CHARGE
+          </span>
+          <span class="small text-muted">Order #{{ order.order_id[:8]|upper }}</span>
+        </div>
+
+        <h1 class="h3 fw-bold mb-2">Verify Test Payment</h1>
+        <p class="small text-secondary mb-4">
+          This sandbox gateway simulates payment authorization using server-signed HMAC-SHA256 verification. No real card numbers or CVVs are collected or stored. To enable UPI / Card / Net Banking via Razorpay, configure Razorpay test credentials in <code>.env</code>.
+        </p>
+
+        <div class="p-3 rounded-4 bg-light mb-4">
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span class="text-secondary">Payment Method</span>
+            <span class="fw-semibold text-end">{{ payment.payment_method }}</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-1 gap-2">
+            <span class="text-secondary">Transaction ID</span>
+            <span class="fw-semibold font-monospace">{{ payment.payment_id[:16] }}...</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top">
+            <span class="fw-bold">Final Payable Amount</span>
+            <span class="h4 fw-bold mb-0" style="color: var(--brand-primary);">{{ payment.amount|money(payment.currency or order.currency) }}</span>
+          </div>
+        </div>
+
+        <div class="d-grid gap-3">
+          <form method="POST" action="{{ url_for('orders.verify_sandbox_payment', payment_id=payment.payment_id) }}" data-loading>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="outcome" value="success" />
+            <input type="hidden" name="reported_amount" value="{{ "%.2f"|format(payment.amount) }}" />
+            <input type="hidden" name="gateway_signature" value="{{ success_sig }}" />
+            <input type="hidden" name="gateway_tx_ref" value="{{ suggested_tx_ref }}" />
+            <button type="submit" class="btn btn-brand w-100 py-2" data-loading-text="Verifying payment...">
+              <i class="bi bi-shield-check me-1"></i>Simulate Verified Payment Success
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('orders.verify_sandbox_payment', payment_id=payment.payment_id) }}" data-loading>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="outcome" value="failure" />
+            <input type="hidden" name="reported_amount" value="{{ "%.2f"|format(payment.amount) }}" />
+            <input type="hidden" name="gateway_signature" value="{{ failure_sig }}" />
+            <input type="hidden" name="gateway_tx_ref" value="FAIL-{{ suggested_tx_ref }}" />
+            <input type="hidden" name="failure_reason" value="Simulated sandbox card authorization declined." />
+            <button type="submit" class="btn btn-outline-danger w-100 py-2" data-loading-text="Simulating decline...">
+              <i class="bi bi-x-circle me-1"></i>Simulate Payment Failure
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('orders.switch_to_cod_route', order_id=order.order_id) }}" data-loading>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-soft-dark w-100 py-2">
+              <i class="bi bi-cash-coin me-1"></i>Switch to Cash on Delivery
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

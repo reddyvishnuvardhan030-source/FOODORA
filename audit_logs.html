@@ -1,0 +1,66 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Audit Logs — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Security &amp; Audit Logs</h1>
+    <p class="text-secondary small mb-0">Immutable trail of administrative and staff actions across menus, prices, settings, accounts, orders, and refunds.</p>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('admin.audit_logs') }}" class="filter-pill {% if not active_role %}active{% endif %}">All Actors</a>
+  <a href="{{ url_for('admin.audit_logs', actor_role='admin') }}" class="filter-pill {% if active_role == 'admin' %}active{% endif %}">Admin Actions</a>
+  <a href="{{ url_for('admin.audit_logs', actor_role='employee') }}" class="filter-pill {% if active_role == 'employee' %}active{% endif %}">Employee Actions</a>
+</div>
+
+<div class="surface-card p-4">
+  {% if logs %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Timestamp</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Details</th>
+            <th>IP Address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td class="text-muted text-nowrap">{{ log.created_at|format_dt }}</td>
+              <td>
+                <div class="fw-semibold">{{ log.actor_name or log.actor_id }}</div>
+                <span class="badge {% if log.actor_role == 'admin' %}bg-dark-subtle text-dark{% elif log.actor_role == 'employee' %}bg-info-subtle text-info-emphasis{% else %}bg-light text-secondary{% endif %}">
+                  {{ log.actor_role|upper }}
+                </span>
+              </td>
+              <td><span class="font-monospace fw-semibold">{{ log.action }}</span></td>
+              <td>
+                <span class="text-muted">{{ log.target_type }}</span>
+                {% if log.target_id %}
+                  <div class="font-monospace text-truncate" style="max-width: 140px;">{{ log.target_id }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if log.details %}
+                  <code class="small text-secondary">{{ log.details|tojson }}</code>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="font-monospace text-muted">{{ log.ip_address or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No audit log events recorded for this filter yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

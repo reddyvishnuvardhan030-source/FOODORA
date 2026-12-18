@@ -1,0 +1,194 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Menu Items — Savorya Admin{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Menu Items</h1>
+    <p class="text-secondary small mb-0">Manage dishes, regular/sale prices, prep times, featured flags, and uploaded images.</p>
+  </div>
+  <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#addFoodModal" {% if not restaurants %}disabled{% endif %}>
+    <i class="bi bi-plus-lg me-1"></i>Add Food Item
+  </button>
+</div>
+
+<div class="surface-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('admin.menu_items') }}" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <select name="restaurant_id" class="form-select form-select-sm rounded-3">
+        <option value="">All Restaurants</option>
+        {% for r in restaurants %}
+          <option value="{{ r.restaurant_id }}" {% if selected_restaurant_id == r.restaurant_id %}selected{% endif %}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <select name="category" class="form-select form-select-sm rounded-3">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if selected_category|lower == c|lower %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-soft-dark btn-sm flex-grow-1">Filter</button>
+      {% if selected_restaurant_id or selected_category %}
+        <a href="{{ url_for('admin.menu_items') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="surface-card p-4">
+  {% if items %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Dish</th>
+            <th>Restaurant</th>
+            <th>Category</th>
+            <th>Price / Sale</th>
+            <th>Prep</th>
+            <th>Availability</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-3">
+                  <img
+                    src="{{ item.image_url or url_for('static', filename='img/food-placeholder.svg') }}"
+                    data-fallback-src="{{ url_for('static', filename='img/food-placeholder.svg') }}"
+                    alt="{{ item.name }}"
+                    class="admin-table-thumb"
+                  />
+                  <div>
+                    <div class="fw-bold">
+                      {{ item.name }}
+                      {% if item.is_featured %}<span class="badge bg-warning text-dark ms-1">Featured</span>{% endif %}
+                    </div>
+                    <span class="diet-badge {{ 'diet-badge-veg' if item.is_veg else 'diet-badge-nonveg' }}">
+                      {{ 'Veg' if item.is_veg else 'Non-Veg' }}
+                    </span>
+                  </div>
+                </div>
+              </td>
+              <td>{{ restaurant_lookup.get(item.restaurant_id, 'Unknown') }}</td>
+              <td>{{ item.category }}</td>
+              <td class="fw-semibold">
+                {% if item.discounted_price %}
+                  <span class="text-danger">{{ item.discounted_price|money(item.currency) }}</span>
+                  <span class="price-strike ms-1">{{ item.price|money(item.currency) }}</span>
+                {% else %}
+                  {{ item.price|money(item.currency) }}
+                {% endif %}
+              </td>
+              <td>{{ item.prep_time_mins or 20 }}m</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin.toggle_menu_item', item_id=item.item_id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-sm {{ 'btn-success-subtle text-success border-success-subtle' if item.is_available else 'btn-secondary-subtle text-secondary border' }} border rounded-pill px-3">
+                    {{ 'Available' if item.is_available else 'Unavailable' }}
+                  </button>
+                </form>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-2">
+                  <a href="{{ url_for('admin.edit_menu_item', item_id=item.item_id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+                  <form method="POST" action="{{ url_for('admin.delete_menu_item', item_id=item.item_id) }}" onsubmit="return confirm('Delete {{ item.name }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No menu items found for the selected filter.</p>
+  {% endif %}
+</div>
+
+<div class="modal fade" id="addFoodModal" tabindex="-1" aria-labelledby="addFoodModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow-lg">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold" id="addFoodModalLabel">Add Food Item</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="{{ url_for('admin.create_menu_item') }}" enctype="multipart/form-data" data-loading>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-body row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Restaurant</label>
+            <select name="restaurant_id" class="form-select form-control-modern" required>
+              {% for r in restaurants %}
+                <option value="{{ r.restaurant_id }}" {% if selected_restaurant_id == r.restaurant_id %}selected{% endif %}>{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Dish Name</label>
+            <input type="text" name="name" class="form-control form-control-modern" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select form-control-modern" required>
+              {% for c in categories %}
+                <option value="{{ c }}">{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Regular Price ($)</label>
+            <input type="number" step="0.01" min="0.01" name="price" class="form-control form-control-modern" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Discounted Price ($) <span class="text-muted fw-normal">(optional)</span></label>
+            <input type="number" step="0.01" min="0.01" name="discounted_price" class="form-control form-control-modern" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Prep Time (mins)</label>
+            <input type="number" min="3" max="180" name="prep_time_mins" value="20" class="form-control form-control-modern" required />
+          </div>
+          <div class="col-md-8 d-flex align-items-end gap-4 pb-2 flex-wrap">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="is_veg" id="createDishVeg" />
+              <label class="form-check-label small fw-semibold" for="createDishVeg">Vegetarian</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="is_available" id="createDishAvail" checked />
+              <label class="form-check-label small fw-semibold" for="createDishAvail">Available</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="is_featured" id="createDishFeat" />
+              <label class="form-check-label small fw-semibold" for="createDishFeat">Featured Dish</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Upload Food Image</label>
+            <input type="file" name="image_file" class="form-control form-control-modern" accept=".png,.jpg,.jpeg,.webp,.gif" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Or Image URL</label>
+            <input type="text" name="image_url" class="form-control form-control-modern" placeholder="https://..." />
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description</label>
+            <textarea name="description" class="form-control form-control-modern" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-soft-dark" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand" data-loading-text="Adding...">Add Food Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}500 — Server Error | Savorya{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center">
+  <div class="surface-card p-5 mx-auto" style="max-width: 540px;">
+    <div class="display-3 fw-bold text-danger mb-2">500</div>
+    <h1 class="h4 fw-bold mb-2">Something Went Wrong</h1>
+    <p class="text-secondary mb-4">{{ message or "An unexpected server error occurred. Please try again shortly." }}</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-brand">Return Home</a>
+  </div>
+</div>
+{% endblock %}
