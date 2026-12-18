@@ -1,149 +1,245 @@
-# Copyright 2014 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License"). You
-# may not use this file except in compliance with the License. A copy of
-# the License is located at
-#
-# https://aws.amazon.com/apache2.0/
-#
-# or in the "license" file accompanying this file. This file is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-# ANY KIND, either express or implied. See the License for the specific
-# language governing permissions and limitations under the License.
+"""Repository interfaces, domain exceptions, and container definitions."""
 
-import logging
+from __future__ import annotations
 
-import boto3
-
-logger = logging.getLogger(__name__)
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable
 
 
-class ResourceMeta:
-    """
-    An object containing metadata about a resource.
-    """
+def utc_now_iso() -> str:
+    """Return current UTC timestamp formatted in ISO-8601."""
+    return datetime.now(timezone.utc).isoformat()
 
-    def __init__(
+
+class RepositoryError(Exception):
+    """Base exception for storage backend failures."""
+
+
+class DuplicateEmailError(RepositoryError):
+    """Raised when creating a user with an already-registered email."""
+
+
+class DuplicateKeyError(RepositoryError):
+    """Raised when creating a record whose unique identifier/code already exists."""
+
+
+class UserRepository(ABC):
+    """Contract for user account persistence across customer, employee, and admin roles."""
+
+    @abstractmethod
+    def create_user(self, user_data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new user and return the stored record."""
+
+    @abstractmethod
+    def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
+        """Fetch a user by unique user_id."""
+
+    @abstractmethod
+    def get_user_by_email(self, email: str) -> dict[str, Any] | None:
+        """Fetch a user by normalized email."""
+
+    @abstractmethod
+    def get_user_by_employee_id(self, employee_id: str) -> dict[str, Any] | None:
+        """Fetch an employee by unique employee_id."""
+
+    @abstractmethod
+    def update_user(self, user_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update permitted profile or administrative fields for a user."""
+
+    @abstractmethod
+    def list_users(self, role: str | None = None) -> list[dict[str, Any]]:
+        """List registered users, optionally filtered by role."""
+
+
+class RestaurantRepository(ABC):
+    """Contract for restaurant catalog persistence."""
+
+    @abstractmethod
+    def create_restaurant(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new restaurant and return the stored record."""
+
+    @abstractmethod
+    def get_restaurant_by_id(self, restaurant_id: str) -> dict[str, Any] | None:
+        """Fetch a restaurant by ID."""
+
+    @abstractmethod
+    def list_restaurants(
+        self, active_only: bool = False, search: str = "", cuisine: str = ""
+    ) -> list[dict[str, Any]]:
+        """List restaurants with optional active, text search, and cuisine filters."""
+
+    @abstractmethod
+    def update_restaurant(self, restaurant_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update restaurant fields and return the updated record."""
+
+    @abstractmethod
+    def delete_restaurant(self, restaurant_id: str) -> bool:
+        """Delete a restaurant and return True if removed."""
+
+
+class FoodItemRepository(ABC):
+    """Contract for restaurant menu item persistence."""
+
+    @abstractmethod
+    def create_food_item(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new food item and return the stored record."""
+
+    @abstractmethod
+    def get_food_item_by_id(self, item_id: str) -> dict[str, Any] | None:
+        """Fetch a food item by ID."""
+
+    @abstractmethod
+    def list_food_items(
         self,
-        service_name,
-        identifiers=None,
-        client=None,
-        data=None,
-        resource_model=None,
-    ):
-        #: (``string``) The service name, e.g. 's3'
-        self.service_name = service_name
+        restaurant_id: str | None = None,
+        category: str | None = None,
+        available_only: bool = False,
+        search: str = "",
+    ) -> list[dict[str, Any]]:
+        """List food items filtered by restaurant, category, availability, or search."""
 
-        if identifiers is None:
-            identifiers = []
-        #: (``list``) List of identifier names
-        self.identifiers = identifiers
+    @abstractmethod
+    def update_food_item(self, item_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update a food item and return the updated record."""
 
-        #: (:py:class:`~botocore.client.BaseClient`) Low-level Botocore client
-        self.client = client
-        #: (``dict``) Loaded resource data attributes
-        self.data = data
+    @abstractmethod
+    def delete_food_item(self, item_id: str) -> bool:
+        """Delete a food item and return True if removed."""
 
-        # The resource model for that resource
-        self.resource_model = resource_model
-
-    def __repr__(self):
-        return f'ResourceMeta(\'{self.service_name}\', identifiers={self.identifiers})'
-
-    def __eq__(self, other):
-        # Two metas are equal if their components are all equal
-        if other.__class__.__name__ != self.__class__.__name__:
-            return False
-
-        return self.__dict__ == other.__dict__
-
-    def copy(self):
-        """
-        Create a copy of this metadata object.
-        """
-        params = self.__dict__.copy()
-        service_name = params.pop('service_name')
-        return ResourceMeta(service_name, **params)
+    @abstractmethod
+    def delete_food_items_by_restaurant(self, restaurant_id: str) -> int:
+        """Delete all menu items belonging to a restaurant and return count removed."""
 
 
-class ServiceResource:
-    """
-    A base class for resources.
+class OrderRepository(ABC):
+    """Contract for customer order persistence."""
 
-    :type client: botocore.client
-    :param client: A low-level Botocore client instance
-    """
+    @abstractmethod
+    def create_order(self, order_data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new order and return the stored record."""
 
-    meta = None
-    """
-    Stores metadata about this resource instance, such as the
-    ``service_name``, the low-level ``client`` and any cached ``data``
-    from when the instance was hydrated. For example::
+    @abstractmethod
+    def get_order_by_id(self, order_id: str) -> dict[str, Any] | None:
+        """Fetch an order by order_id."""
 
-        # Get a low-level client from a resource instance
-        client = resource.meta.client
-        response = client.operation(Param='foo')
+    @abstractmethod
+    def list_orders_by_user(self, user_id: str) -> list[dict[str, Any]]:
+        """List orders belonging to a user, newest first."""
 
-        # Print the resource instance's service short name
-        print(resource.meta.service_name)
+    @abstractmethod
+    def list_all_orders(self, status: str | None = None) -> list[dict[str, Any]]:
+        """List all orders (optionally filtered by status), newest first."""
 
-    See :py:class:`ResourceMeta` for more information.
-    """
+    @abstractmethod
+    def update_order_status(
+        self,
+        order_id: str,
+        new_status: str,
+        status_history: list[dict[str, Any]],
+        notification_log: list[dict[str, Any]] | None = None,
+        updated_at: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Update order status, status timeline, and notification audit log."""
 
-    def __init__(self, *args, **kwargs):
-        # Always work on a copy of meta, otherwise we would affect other
-        # instances of the same subclass.
-        self.meta = self.meta.copy()
+    @abstractmethod
+    def update_order_fields(self, order_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update permitted payment/assignment/status fields on an order."""
 
-        # Create a default client if none was passed
-        if kwargs.get('client') is not None:
-            self.meta.client = kwargs.get('client')
-        else:
-            self.meta.client = boto3.client(self.meta.service_name)
 
-        # Allow setting identifiers as positional arguments in the order
-        # in which they were defined in the ResourceJSON.
-        for i, value in enumerate(args):
-            setattr(self, f"_{self.meta.identifiers[i]}", value)
+class PaymentRepository(ABC):
+    """Contract for payment transaction and refund persistence."""
 
-        # Allow setting identifiers via keyword arguments. Here we need
-        # extra logic to ignore other keyword arguments like ``client``.
-        for name, value in kwargs.items():
-            if name == 'client':
-                continue
+    @abstractmethod
+    def create_payment(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new payment transaction."""
 
-            if name not in self.meta.identifiers:
-                raise ValueError(f'Unknown keyword argument: {name}')
+    @abstractmethod
+    def get_payment_by_id(self, payment_id: str) -> dict[str, Any] | None:
+        """Fetch a payment transaction by payment_id."""
 
-            setattr(self, f"_{name}", value)
+    @abstractmethod
+    def get_payment_by_order_id(self, order_id: str) -> dict[str, Any] | None:
+        """Fetch the latest payment transaction for an order."""
 
-        # Validate that all identifiers have been set.
-        for identifier in self.meta.identifiers:
-            if getattr(self, identifier) is None:
-                raise ValueError(f'Required parameter {identifier} not set')
+    @abstractmethod
+    def list_payments_by_user(self, user_id: str) -> list[dict[str, Any]]:
+        """List payment transactions for a customer, newest first."""
 
-    def __repr__(self):
-        identifiers = [
-            f'{identifier}={repr(getattr(self, identifier))}'
-            for identifier in self.meta.identifiers
-        ]
-        return f"{self.__class__.__name__}({', '.join(identifiers)})"
+    @abstractmethod
+    def list_all_payments(self, status: str | None = None) -> list[dict[str, Any]]:
+        """List all payment transactions, newest first."""
 
-    def __eq__(self, other):
-        # Should be instances of the same resource class
-        if other.__class__.__name__ != self.__class__.__name__:
-            return False
+    @abstractmethod
+    def update_payment(self, payment_id: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update verified payment status, gateway references, or refund state."""
 
-        # Each of the identifiers should have the same value in both
-        # instances, e.g. two buckets need the same name to be equal.
-        for identifier in self.meta.identifiers:
-            if getattr(self, identifier) != getattr(other, identifier):
-                return False
 
-        return True
+class CouponRepository(ABC):
+    """Contract for promotional discount/coupon codes."""
 
-    def __hash__(self):
-        identifiers = []
-        for identifier in self.meta.identifiers:
-            identifiers.append(getattr(self, identifier))
-        return hash((self.__class__.__name__, tuple(identifiers)))
+    @abstractmethod
+    def create_coupon(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Persist a new coupon code."""
+
+    @abstractmethod
+    def get_coupon_by_code(self, code: str) -> dict[str, Any] | None:
+        """Fetch coupon by normalized uppercase code."""
+
+    @abstractmethod
+    def list_coupons(self, active_only: bool = False) -> list[dict[str, Any]]:
+        """List promotional coupons."""
+
+    @abstractmethod
+    def update_coupon(self, code: str, updates: dict[str, Any]) -> dict[str, Any] | None:
+        """Update coupon properties."""
+
+    @abstractmethod
+    def delete_coupon(self, code: str) -> bool:
+        """Delete coupon by code."""
+
+
+class AuditLogRepository(ABC):
+    """Contract for administrative and operational audit logs."""
+
+    @abstractmethod
+    def create_audit_log(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Record an immutable audit log event."""
+
+    @abstractmethod
+    def list_audit_logs(
+        self,
+        limit: int = 100,
+        actor_role: str | None = None,
+        action: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """List recent audit events newest first."""
+
+
+class SettingsRepository(ABC):
+    """Contract for persistent platform financial/category settings."""
+
+    @abstractmethod
+    def get_setting(self, setting_key: str) -> dict[str, Any] | None:
+        """Fetch a setting document by key."""
+
+    @abstractmethod
+    def put_setting(self, setting_key: str, value: dict[str, Any]) -> dict[str, Any]:
+        """Create or replace a setting document."""
+
+
+@dataclass(frozen=True)
+class RepositoryContainer:
+    """Bundled repositories and health check for the active storage backend."""
+
+    backend_name: str
+    users: UserRepository
+    restaurants: RestaurantRepository
+    food_items: FoodItemRepository
+    orders: OrderRepository
+    payments: PaymentRepository
+    coupons: CouponRepository
+    audit_logs: AuditLogRepository
+    settings: SettingsRepository
+    health_check: Callable[[], dict[str, Any]]

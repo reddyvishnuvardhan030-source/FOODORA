@@ -1,639 +1,351 @@
-# Copyright 2022 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License"). You
-# may not use this file except in compliance with the License. A copy of
-# the License is located at
-#
-# http://aws.amazon.com/apache2.0/
-#
-# or in the "license" file accompanying this file. This file is
-# distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
-# ANY KIND, either express or implied. See the License for the specific
-# language governing permissions and limitations under the License.
+"""Customer authentication, profile, saved addresses, favorites, and payment history routes."""
 
-from io import BytesIO
+from __future__ import annotations
 
-from botocore.auth import (
-    SIGNED_HEADERS_BLACKLIST,
-    STREAMING_UNSIGNED_PAYLOAD_TRAILER,
-    UNSIGNED_PAYLOAD,
-    BaseSigner,
-    _get_body_as_dict,
-    _host_from_url,
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
-from botocore.compat import (
-    HTTPHeaders,
-    awscrt,
-    get_current_datetime,
-    parse_qs,
-    urlsplit,
-    urlunsplit,
+
+from app.services.auth_service import (
+    AuthenticationError,
+    add_customer_address,
+    authenticate_user,
+    change_user_password,
+    clear_user_session,
+    delete_customer_address,
+    establish_user_session,
+    register_customer,
+    sanitize_user,
+    set_default_customer_address,
+    toggle_customer_favorite,
+    update_customer_address,
+    update_customer_profile,
 )
-from botocore.exceptions import NoCredentialsError, UnseekableStreamError
-from botocore.useragent import register_feature_id
-from botocore.utils import percent_encode_sequence
-
-
-class CrtSigV4Auth(BaseSigner):
-    REQUIRES_REGION = True
-    _PRESIGNED_HEADERS_BLOCKLIST = [
-        'Authorization',
-        'X-Amz-Date',
-        'X-Amz-Content-SHA256',
-        'X-Amz-Security-Token',
-    ]
-    _SIGNATURE_TYPE = awscrt.auth.AwsSignatureType.HTTP_REQUEST_HEADERS
-    _USE_DOUBLE_URI_ENCODE = True
-    _SHOULD_NORMALIZE_URI_PATH = True
-
-    def __init__(self, credentials, service_name, region_name):
-        self.credentials = credentials
-        self._service_name = service_name
-        self._region_name = region_name
-        self._expiration_in_seconds = None
-
-    def _is_streaming_checksum_payload(self, request):
-        checksum_context = request.context.get('checksum', {})
-        algorithm = checksum_context.get('request_algorithm')
-        return isinstance(algorithm, dict) and algorithm.get('in') == 'trailer'
-
-    def add_auth(self, request):
-        if self.credentials is None:
-            raise NoCredentialsError()
-
-        datetime_now = get_current_datetime(remove_tzinfo=False)
-
-        # Use existing 'X-Amz-Content-SHA256' header if able
-        existing_sha256 = self._get_existing_sha256(request)
-
-        self._modify_request_before_signing(request)
-
-        credentials_provider = awscrt.auth.AwsCredentialsProvider.new_static(
-            access_key_id=self.credentials.access_key,
-            secret_access_key=self.credentials.secret_key,
-            session_token=self.credentials.token,
-        )
-
-        if self._is_streaming_checksum_payload(request):
-            explicit_payload = STREAMING_UNSIGNED_PAYLOAD_TRAILER
-        elif self._should_sha256_sign_payload(request):
-            if existing_sha256:
-                explicit_payload = existing_sha256
-            else:
-                explicit_payload = None  # to be calculated during signing
-        else:
-            explicit_payload = UNSIGNED_PAYLOAD
-
-        if self._should_add_content_sha256_header(explicit_payload):
-            body_header = (
-                awscrt.auth.AwsSignedBodyHeaderType.X_AMZ_CONTENT_SHA_256
-            )
-        else:
-            body_header = awscrt.auth.AwsSignedBodyHeaderType.NONE
-
-        signing_config = awscrt.auth.AwsSigningConfig(
-            algorithm=awscrt.auth.AwsSigningAlgorithm.V4,
-            signature_type=self._SIGNATURE_TYPE,
-            credentials_provider=credentials_provider,
-            region=self._region_name,
-            service=self._service_name,
-            date=datetime_now,
-            should_sign_header=self._should_sign_header,
-            use_double_uri_encode=self._USE_DOUBLE_URI_ENCODE,
-            should_normalize_uri_path=self._SHOULD_NORMALIZE_URI_PATH,
-            signed_body_value=explicit_payload,
-            signed_body_header_type=body_header,
-            expiration_in_seconds=self._expiration_in_seconds,
-        )
-        crt_request = self._crt_request_from_aws_request(
-            request, hash_payload=explicit_payload is None
-        )
-        future = awscrt.auth.aws_sign_request(crt_request, signing_config)
-        future.result()
-        self._apply_signing_changes(request, crt_request)
-
-    def _crt_request_from_aws_request(self, aws_request, hash_payload):
-        url_parts = urlsplit(aws_request.url)
-        crt_path = url_parts.path if url_parts.path else '/'
-        if aws_request.params:
-            array = []
-            for param, value in aws_request.params.items():
-                value = str(value)
-                array.append(f'{param}={value}')
-            crt_path = crt_path + '?' + '&'.join(array)
-        elif url_parts.query:
-            crt_path = f'{crt_path}?{url_parts.query}'
-
-        crt_headers = awscrt.http.HttpHeaders(aws_request.headers.items())
-
-        # CRT only reads the body to hash the payload, and requires it to
-        # be an I/O stream.
-        crt_body_stream = None
-        if hash_payload and aws_request.body:
-            if hasattr(aws_request.body, 'seek'):
-                crt_body_stream = aws_request.body
-            elif hasattr(aws_request.body, 'read'):
-                raise UnseekableStreamError(stream_object=aws_request.body)
-            else:
-                crt_body_stream = BytesIO(aws_request.body)
-
-        crt_request = awscrt.http.HttpRequest(
-            method=aws_request.method,
-            path=crt_path,
-            headers=crt_headers,
-            body_stream=crt_body_stream,
-        )
-        return crt_request
-
-    def _apply_signing_changes(self, aws_request, signed_crt_request):
-        # Apply changes from signed CRT request to the AWSRequest
-        aws_request.headers = HTTPHeaders.from_pairs(
-            list(signed_crt_request.headers)
-        )
-
-    def _should_sign_header(self, name, **kwargs):
-        return name.lower() not in SIGNED_HEADERS_BLACKLIST
-
-    def _modify_request_before_signing(self, request):
-        # This could be a retry. Make sure the previous
-        # authorization headers are removed first.
-        for h in self._PRESIGNED_HEADERS_BLOCKLIST:
-            if h in request.headers:
-                del request.headers[h]
-        # If necessary, add the host header
-        if 'host' not in request.headers:
-            request.headers['host'] = _host_from_url(request.url)
-
-    def _get_existing_sha256(self, request):
-        return request.headers.get('X-Amz-Content-SHA256')
-
-    def _should_sha256_sign_payload(self, request):
-        # Payloads will always be signed over insecure connections.
-        if not request.url.startswith('https'):
-            return True
-
-        # Certain operations may have payload signing disabled by default.
-        # Since we don't have access to the operation model, we pass in this
-        # bit of metadata through the request context.
-        return request.context.get('payload_signing_enabled', True)
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # only add X-Amz-Content-SHA256 header if payload is explicitly set
-        return explicit_payload is not None
-
-
-class CrtS3SigV4Auth(CrtSigV4Auth):
-    # For S3, we do not normalize the path.
-    _USE_DOUBLE_URI_ENCODE = False
-    _SHOULD_NORMALIZE_URI_PATH = False
-
-    def _get_existing_sha256(self, request):
-        # always recalculate
-        return None
-
-    def _should_sha256_sign_payload(self, request):
-        # S3 allows optional body signing, so to minimize the performance
-        # impact, we opt to not SHA256 sign the body on streaming uploads,
-        # provided that we're on https.
-        client_config = request.context.get('client_config')
-        s3_config = getattr(client_config, 's3', None)
-
-        # The config could be None if it isn't set, or if the customer sets it
-        # to None.
-        if s3_config is None:
-            s3_config = {}
-
-        # The explicit configuration takes precedence over any implicit
-        # configuration.
-        sign_payload = s3_config.get('payload_signing_enabled', None)
-        if sign_payload is not None:
-            return sign_payload
-
-        # We require that both a checksum be present and https be enabled
-        # to implicitly disable body signing. The combination of TLS and
-        # a checksum is sufficiently secure and durable for us to be
-        # confident in the request without body signing.
-        checksum_header = 'Content-MD5'
-        checksum_context = request.context.get('checksum', {})
-        algorithm = checksum_context.get('request_algorithm')
-        if isinstance(algorithm, dict) and algorithm.get('in') == 'header':
-            checksum_header = algorithm['name']
-        if (
-            not request.url.startswith('https')
-            or checksum_header not in request.headers
-        ):
-            return True
-
-        # If the input is streaming we disable body signing by default.
-        if request.context.get('has_streaming_input', False):
-            return False
-
-        # If the S3-specific checks had no results, delegate to the generic
-        # checks.
-        return super()._should_sha256_sign_payload(request)
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # Always add X-Amz-Content-SHA256 header
-        return True
-
-
-class CrtSigV4AsymAuth(BaseSigner):
-    REQUIRES_REGION = True
-    _PRESIGNED_HEADERS_BLOCKLIST = [
-        'Authorization',
-        'X-Amz-Date',
-        'X-Amz-Content-SHA256',
-        'X-Amz-Security-Token',
-    ]
-    _SIGNATURE_TYPE = awscrt.auth.AwsSignatureType.HTTP_REQUEST_HEADERS
-    _USE_DOUBLE_URI_ENCODE = True
-    _SHOULD_NORMALIZE_URI_PATH = True
-
-    def __init__(self, credentials, service_name, region_name):
-        self.credentials = credentials
-        self._service_name = service_name
-        self._region_name = region_name
-        self._expiration_in_seconds = None
-
-    def add_auth(self, request):
-        register_feature_id("SIGV4A_SIGNING")
-        if self.credentials is None:
-            raise NoCredentialsError()
-
-        datetime_now = get_current_datetime(remove_tzinfo=False)
-
-        # Use existing 'X-Amz-Content-SHA256' header if able
-        existing_sha256 = self._get_existing_sha256(request)
-
-        self._modify_request_before_signing(request)
-
-        credentials_provider = awscrt.auth.AwsCredentialsProvider.new_static(
-            access_key_id=self.credentials.access_key,
-            secret_access_key=self.credentials.secret_key,
-            session_token=self.credentials.token,
-        )
-
-        if self._is_streaming_checksum_payload(request):
-            explicit_payload = STREAMING_UNSIGNED_PAYLOAD_TRAILER
-        elif self._should_sha256_sign_payload(request):
-            if existing_sha256:
-                explicit_payload = existing_sha256
-            else:
-                explicit_payload = None  # to be calculated during signing
-        else:
-            explicit_payload = UNSIGNED_PAYLOAD
-
-        if self._should_add_content_sha256_header(explicit_payload):
-            body_header = (
-                awscrt.auth.AwsSignedBodyHeaderType.X_AMZ_CONTENT_SHA_256
-            )
-        else:
-            body_header = awscrt.auth.AwsSignedBodyHeaderType.NONE
-
-        signing_config = awscrt.auth.AwsSigningConfig(
-            algorithm=awscrt.auth.AwsSigningAlgorithm.V4_ASYMMETRIC,
-            signature_type=self._SIGNATURE_TYPE,
-            credentials_provider=credentials_provider,
-            region=self._region_name,
-            service=self._service_name,
-            date=datetime_now,
-            should_sign_header=self._should_sign_header,
-            use_double_uri_encode=self._USE_DOUBLE_URI_ENCODE,
-            should_normalize_uri_path=self._SHOULD_NORMALIZE_URI_PATH,
-            signed_body_value=explicit_payload,
-            signed_body_header_type=body_header,
-            expiration_in_seconds=self._expiration_in_seconds,
-        )
-        crt_request = self._crt_request_from_aws_request(
-            request, hash_payload=explicit_payload is None
-        )
-        future = awscrt.auth.aws_sign_request(crt_request, signing_config)
-        future.result()
-        self._apply_signing_changes(request, crt_request)
-
-    def _crt_request_from_aws_request(self, aws_request, hash_payload):
-        url_parts = urlsplit(aws_request.url)
-        crt_path = url_parts.path if url_parts.path else '/'
-        if aws_request.params:
-            array = []
-            for param, value in aws_request.params.items():
-                value = str(value)
-                array.append(f'{param}={value}')
-            crt_path = crt_path + '?' + '&'.join(array)
-        elif url_parts.query:
-            crt_path = f'{crt_path}?{url_parts.query}'
-
-        crt_headers = awscrt.http.HttpHeaders(aws_request.headers.items())
-
-        # CRT only reads the body to hash the payload, and requires it to
-        # be an I/O stream.
-        crt_body_stream = None
-        if hash_payload and aws_request.body:
-            if hasattr(aws_request.body, 'seek'):
-                crt_body_stream = aws_request.body
-            elif hasattr(aws_request.body, 'read'):
-                raise UnseekableStreamError(stream_object=aws_request.body)
-            else:
-                crt_body_stream = BytesIO(aws_request.body)
-
-        crt_request = awscrt.http.HttpRequest(
-            method=aws_request.method,
-            path=crt_path,
-            headers=crt_headers,
-            body_stream=crt_body_stream,
-        )
-        return crt_request
-
-    def _apply_signing_changes(self, aws_request, signed_crt_request):
-        # Apply changes from signed CRT request to the AWSRequest
-        aws_request.headers = HTTPHeaders.from_pairs(
-            list(signed_crt_request.headers)
-        )
-
-    def _should_sign_header(self, name, **kwargs):
-        return name.lower() not in SIGNED_HEADERS_BLACKLIST
-
-    def _modify_request_before_signing(self, request):
-        # This could be a retry. Make sure the previous
-        # authorization headers are removed first.
-        for h in self._PRESIGNED_HEADERS_BLOCKLIST:
-            if h in request.headers:
-                del request.headers[h]
-        # If necessary, add the host header
-        if 'host' not in request.headers:
-            request.headers['host'] = _host_from_url(request.url)
-
-    def _get_existing_sha256(self, request):
-        return request.headers.get('X-Amz-Content-SHA256')
-
-    def _is_streaming_checksum_payload(self, request):
-        checksum_context = request.context.get('checksum', {})
-        algorithm = checksum_context.get('request_algorithm')
-        return isinstance(algorithm, dict) and algorithm.get('in') == 'trailer'
-
-    def _should_sha256_sign_payload(self, request):
-        # Payloads will always be signed over insecure connections.
-        if not request.url.startswith('https'):
-            return True
-
-        # Certain operations may have payload signing disabled by default.
-        # Since we don't have access to the operation model, we pass in this
-        # bit of metadata through the request context.
-        return request.context.get('payload_signing_enabled', True)
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # only add X-Amz-Content-SHA256 header if payload is explicitly set
-        return explicit_payload is not None
-
-
-class CrtS3SigV4AsymAuth(CrtSigV4AsymAuth):
-    # For S3, we do not normalize the path.
-    _USE_DOUBLE_URI_ENCODE = False
-    _SHOULD_NORMALIZE_URI_PATH = False
-
-    def _get_existing_sha256(self, request):
-        # always recalculate
-        return None
-
-    def _should_sha256_sign_payload(self, request):
-        # S3 allows optional body signing, so to minimize the performance
-        # impact, we opt to not SHA256 sign the body on streaming uploads,
-        # provided that we're on https.
-        client_config = request.context.get('client_config')
-        s3_config = getattr(client_config, 's3', None)
-
-        # The config could be None if it isn't set, or if the customer sets it
-        # to None.
-        if s3_config is None:
-            s3_config = {}
-
-        # The explicit configuration takes precedence over any implicit
-        # configuration.
-        sign_payload = s3_config.get('payload_signing_enabled', None)
-        if sign_payload is not None:
-            return sign_payload
-
-        # We require that both content-md5 be present and https be enabled
-        # to implicitly disable body signing. The combination of TLS and
-        # content-md5 is sufficiently secure and durable for us to be
-        # confident in the request without body signing.
-        if (
-            not request.url.startswith('https')
-            or 'Content-MD5' not in request.headers
-        ):
-            return True
-
-        # If the input is streaming we disable body signing by default.
-        if request.context.get('has_streaming_input', False):
-            return False
-
-        # If the S3-specific checks had no results, delegate to the generic
-        # checks.
-        return super()._should_sha256_sign_payload(request)
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # Always add X-Amz-Content-SHA256 header
-        return True
-
-
-class CrtSigV4AsymQueryAuth(CrtSigV4AsymAuth):
-    DEFAULT_EXPIRES = 3600
-    _SIGNATURE_TYPE = awscrt.auth.AwsSignatureType.HTTP_REQUEST_QUERY_PARAMS
-
-    def __init__(
-        self, credentials, service_name, region_name, expires=DEFAULT_EXPIRES
-    ):
-        super().__init__(credentials, service_name, region_name)
-        self._expiration_in_seconds = expires
-
-    def _modify_request_before_signing(self, request):
-        super()._modify_request_before_signing(request)
-
-        # We automatically set this header, so if it's the auto-set value we
-        # want to get rid of it since it doesn't make sense for presigned urls.
-        content_type = request.headers.get('content-type')
-        if content_type == 'application/x-www-form-urlencoded; charset=utf-8':
-            del request.headers['content-type']
-
-        # Now parse the original query string to a dict, inject our new query
-        # params, and serialize back to a query string.
-        url_parts = urlsplit(request.url)
-        # parse_qs makes each value a list, but in our case we know we won't
-        # have repeated keys so we know we have single element lists which we
-        # can convert back to scalar values.
-        query_string_parts = parse_qs(url_parts.query, keep_blank_values=True)
-        query_dict = {k: v[0] for k, v in query_string_parts.items()}
-
-        # The spec is particular about this.  It *has* to be:
-        # https://<endpoint>?<operation params>&<auth params>
-        # You can't mix the two types of params together, i.e just keep doing
-        # new_query_params.update(op_params)
-        # new_query_params.update(auth_params)
-        # percent_encode_sequence(new_query_params)
-        if request.data:
-            # We also need to move the body params into the query string. To
-            # do this, we first have to convert it to a dict.
-            query_dict.update(_get_body_as_dict(request))
-            request.data = ''
-        new_query_string = percent_encode_sequence(query_dict)
-        # url_parts is a tuple (and therefore immutable) so we need to create
-        # a new url_parts with the new query string.
-        # <part>   - <index>
-        # scheme   - 0
-        # netloc   - 1
-        # path     - 2
-        # query    - 3  <-- we're replacing this.
-        # fragment - 4
-        p = url_parts
-        new_url_parts = (p[0], p[1], p[2], new_query_string, p[4])
-        request.url = urlunsplit(new_url_parts)
-
-    def _apply_signing_changes(self, aws_request, signed_crt_request):
-        # Apply changes from signed CRT request to the AWSRequest
-        super()._apply_signing_changes(aws_request, signed_crt_request)
-
-        signed_query = urlsplit(signed_crt_request.path).query
-        p = urlsplit(aws_request.url)
-        # urlsplit() returns a tuple (and therefore immutable) so we
-        # need to create new url with the new query string.
-        # <part>   - <index>
-        # scheme   - 0
-        # netloc   - 1
-        # path     - 2
-        # query    - 3  <-- we're replacing this.
-        # fragment - 4
-        aws_request.url = urlunsplit((p[0], p[1], p[2], signed_query, p[4]))
-
-
-class CrtS3SigV4AsymQueryAuth(CrtSigV4AsymQueryAuth):
-    """S3 SigV4A auth using query parameters.
-    This signer will sign a request using query parameters and signature
-    version 4A, i.e a "presigned url" signer.
-    """
-
-    # For S3, we do not normalize the path.
-    _USE_DOUBLE_URI_ENCODE = False
-    _SHOULD_NORMALIZE_URI_PATH = False
-
-    def _should_sha256_sign_payload(self, request):
-        # From the doc link above:
-        # "You don't include a payload hash in the Canonical Request, because
-        # when you create a presigned URL, you don't know anything about the
-        # payload. Instead, you use a constant string "UNSIGNED-PAYLOAD".
-        return False
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # Never add X-Amz-Content-SHA256 header
-        return False
-
-
-class CrtSigV4QueryAuth(CrtSigV4Auth):
-    DEFAULT_EXPIRES = 3600
-    _SIGNATURE_TYPE = awscrt.auth.AwsSignatureType.HTTP_REQUEST_QUERY_PARAMS
-
-    def __init__(
-        self, credentials, service_name, region_name, expires=DEFAULT_EXPIRES
-    ):
-        super().__init__(credentials, service_name, region_name)
-        self._expiration_in_seconds = expires
-
-    def _modify_request_before_signing(self, request):
-        super()._modify_request_before_signing(request)
-
-        # We automatically set this header, so if it's the auto-set value we
-        # want to get rid of it since it doesn't make sense for presigned urls.
-        content_type = request.headers.get('content-type')
-        if content_type == 'application/x-www-form-urlencoded; charset=utf-8':
-            del request.headers['content-type']
-
-        # Now parse the original query string to a dict, inject our new query
-        # params, and serialize back to a query string.
-        url_parts = urlsplit(request.url)
-        # parse_qs makes each value a list, but in our case we know we won't
-        # have repeated keys so we know we have single element lists which we
-        # can convert back to scalar values.
-        query_dict = {
-            k: v[0]
-            for k, v in parse_qs(
-                url_parts.query, keep_blank_values=True
-            ).items()
+from app.utils.decorators import customer_required, login_required
+from app.utils.rate_limiter import rate_limit
+from app.utils.uploads import save_uploaded_image
+from app.utils.validators import is_safe_redirect_url
+
+auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+@auth_bp.route("/register", methods=["GET", "POST"])
+@rate_limit("auth_register")
+def register():
+    """Customer account registration preserving checkout redirect intent."""
+    raw_next = (request.args.get("next") or request.form.get("next") or "").strip()
+    safe_next = raw_next if is_safe_redirect_url(raw_next) else ""
+    if session.get("user_id"):
+        if safe_next:
+            return redirect(safe_next)
+        if session.get("cart", {}).get("items"):
+            return redirect(url_for("orders.checkout"))
+        return redirect(url_for("main.index"))
+
+    form_data: dict[str, str] = {}
+    if request.method == "POST":
+        form_data = {
+            "full_name": request.form.get("full_name", "").strip(),
+            "email": request.form.get("email", "").strip(),
+            "phone": request.form.get("phone", "").strip(),
+            "address": request.form.get("address", "").strip(),
         }
-        if request.params:
-            query_dict.update(request.params)
-            request.params = {}
-        # The spec is particular about this.  It *has* to be:
-        # https://<endpoint>?<operation params>&<auth params>
-        # You can't mix the two types of params together, i.e just keep doing
-        # new_query_params.update(op_params)
-        # new_query_params.update(auth_params)
-        # percent_encode_sequence(new_query_params)
-        if request.data:
-            # We also need to move the body params into the query string. To
-            # do this, we first have to convert it to a dict.
-            query_dict.update(_get_body_as_dict(request))
-            request.data = ''
-        new_query_string = percent_encode_sequence(query_dict)
-        # url_parts is a tuple (and therefore immutable) so we need to create
-        # a new url_parts with the new query string.
-        # <part>   - <index>
-        # scheme   - 0
-        # netloc   - 1
-        # path     - 2
-        # query    - 3  <-- we're replacing this.
-        # fragment - 4
-        p = url_parts
-        new_url_parts = (p[0], p[1], p[2], new_query_string, p[4])
-        request.url = urlunsplit(new_url_parts)
+        repos = current_app.extensions["repos"]
+        try:
+            user = register_customer(
+                repos.users,
+                full_name=form_data["full_name"],
+                email=form_data["email"],
+                phone=form_data["phone"],
+                address=form_data["address"],
+                password=request.form.get("password"),
+                confirm_password=request.form.get("confirm_password"),
+            )
+            establish_user_session(session, user, remember=True)
+            flash(f"Welcome to Savorya, {user['full_name']}! Your account is ready.", "success")
+            if safe_next:
+                return redirect(safe_next)
+            if not raw_next and session.get("cart", {}).get("items"):
+                return redirect(url_for("orders.checkout"))
+            return redirect(url_for("main.index"))
+        except ValueError as exc:
+            flash(str(exc), "danger")
 
-    def _apply_signing_changes(self, aws_request, signed_crt_request):
-        # Apply changes from signed CRT request to the AWSRequest
-        super()._apply_signing_changes(aws_request, signed_crt_request)
-
-        signed_query = urlsplit(signed_crt_request.path).query
-        p = urlsplit(aws_request.url)
-        # urlsplit() returns a tuple (and therefore immutable) so we
-        # need to create new url with the new query string.
-        # <part>   - <index>
-        # scheme   - 0
-        # netloc   - 1
-        # path     - 2
-        # query    - 3  <-- we're replacing this.
-        # fragment - 4
-        aws_request.url = urlunsplit((p[0], p[1], p[2], signed_query, p[4]))
+    return render_template("auth/register.html", form_data=form_data, next_url=safe_next)
 
 
-class CrtS3SigV4QueryAuth(CrtSigV4QueryAuth):
-    """S3 SigV4 auth using query parameters.
-    This signer will sign a request using query parameters and signature
-    version 4, i.e a "presigned url" signer.
-    Based off of:
-    http://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html
-    """
+@auth_bp.route("/login", methods=["GET", "POST"])
+@rate_limit("auth_login")
+def login():
+    """Customer portal sign-in preserving checkout redirect intent."""
+    raw_next = (request.args.get("next") or request.form.get("next") or "").strip()
+    safe_next = raw_next if is_safe_redirect_url(raw_next) else ""
+    if session.get("user_id"):
+        role = session.get("user_role")
+        if role == "admin":
+            return redirect(url_for("admin.dashboard"))
+        if role == "employee":
+            return redirect(url_for("employee.dashboard"))
+        if safe_next:
+            return redirect(safe_next)
+        if session.get("cart", {}).get("items"):
+            return redirect(url_for("orders.checkout"))
+        return redirect(url_for("main.index"))
 
-    # For S3, we do not normalize the path.
-    _USE_DOUBLE_URI_ENCODE = False
-    _SHOULD_NORMALIZE_URI_PATH = False
+    email_value = ""
+    if request.method == "POST":
+        email_value = request.form.get("email", "").strip()
+        remember = request.form.get("remember") == "on"
+        repos = current_app.extensions["repos"]
+        try:
+            user = authenticate_user(
+                repos.users,
+                email=email_value,
+                password=request.form.get("password"),
+                required_role="customer",
+            )
+            has_cart = bool(session.get("cart", {}).get("items"))
+            establish_user_session(session, user, remember=(remember or has_cart))
+            flash(f"Welcome back, {user['full_name']}!", "success")
+            if safe_next:
+                return redirect(safe_next)
+            if not raw_next and has_cart:
+                return redirect(url_for("orders.checkout"))
+            return redirect(url_for("main.index"))
+        except AuthenticationError as exc:
+            flash(str(exc), "danger")
 
-    def _should_sha256_sign_payload(self, request):
-        # From the doc link above:
-        # "You don't include a payload hash in the Canonical Request, because
-        # when you create a presigned URL, you don't know anything about the
-        # payload. Instead, you use a constant string "UNSIGNED-PAYLOAD".
-        return False
-
-    def _should_add_content_sha256_header(self, explicit_payload):
-        # Never add X-Amz-Content-SHA256 header
-        return False
+    return render_template("auth/login.html", email_value=email_value, next_url=safe_next)
 
 
-# Defined at the bottom of module to ensure all Auth
-# classes are defined.
-CRT_AUTH_TYPE_MAPS = {
-    'v4': CrtSigV4Auth,
-    'v4-query': CrtSigV4QueryAuth,
-    'v4a': CrtSigV4AsymAuth,
-    's3v4': CrtS3SigV4Auth,
-    's3v4-query': CrtS3SigV4QueryAuth,
-    's3v4a': CrtS3SigV4AsymAuth,
-    's3v4a-query': CrtS3SigV4AsymQueryAuth,
-}
+@auth_bp.post("/logout")
+def logout():
+    """Terminate the current authenticated session via CSRF-protected POST."""
+    clear_user_session(session)
+    flash("You have been signed out safely.", "info")
+    return redirect(url_for("main.index"))
+
+
+@auth_bp.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    """Customer profile, photo upload, address book, favorites, payment history & password."""
+    repos = current_app.extensions["repos"]
+    user_id = session["user_id"]
+    raw_user = repos.users.get_user_by_id(user_id)
+    if raw_user is None:
+        clear_user_session(session)
+        flash("Your session expired. Please sign in again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    if raw_user.get("role") == "employee":
+        return redirect(url_for("employee.profile"))
+
+    user = sanitize_user(raw_user)
+
+    if request.method == "POST":
+        action = request.form.get("action", "profile")
+        if action == "password":
+            try:
+                change_user_password(
+                    repos.users,
+                    user_id,
+                    current_password=request.form.get("current_password"),
+                    new_password=request.form.get("new_password"),
+                    confirm_password=request.form.get("confirm_password"),
+                )
+                flash("Your password has been updated securely.", "success")
+                return redirect(url_for("auth.profile"))
+            except (AuthenticationError, ValueError) as exc:
+                flash(str(exc), "danger")
+        elif action == "add_address":
+            try:
+                add_customer_address(
+                    repos.users,
+                    user_id,
+                    label=request.form.get("label"),
+                    address=request.form.get("new_address"),
+                    make_default=request.form.get("make_default") == "on",
+                )
+                flash("Delivery address added to your address book.", "success")
+                return redirect(url_for("auth.profile"))
+            except ValueError as exc:
+                flash(str(exc), "danger")
+        else:
+            try:
+                photo_url = request.form.get("profile_photo_url", "").strip()
+                uploaded = save_uploaded_image(
+                    request.files.get("profile_photo_file"),
+                    "profiles",
+                    current_app.config["UPLOAD_FOLDER"],
+                )
+                if uploaded:
+                    photo_url = uploaded
+                updated = update_customer_profile(
+                    repos.users,
+                    user_id,
+                    full_name=request.form.get("full_name"),
+                    phone=request.form.get("phone"),
+                    address=request.form.get("address"),
+                    profile_photo_url=photo_url,
+                )
+                session["user_name"] = updated["full_name"]
+                flash("Profile details saved.", "success")
+                return redirect(url_for("auth.profile"))
+            except ValueError as exc:
+                flash(str(exc), "danger")
+
+    # Resolve favorites & payments for profile dashboard
+    fav_restaurants = []
+    for rid in user.get("favorite_restaurants", []):
+        r = repos.restaurants.get_restaurant_by_id(rid)
+        if r is not None and r.get("is_active", True):
+            fav_restaurants.append(r)
+
+    fav_items = []
+    for iid in user.get("favorite_items", []):
+        item = repos.food_items.get_food_item_by_id(iid)
+        if item is not None:
+            fav_items.append(item)
+
+    payments = repos.payments.list_payments_by_user(user_id)
+    orders = repos.orders.list_orders_by_user(user_id)
+
+    return render_template(
+        "auth/profile.html",
+        user=user,
+        fav_restaurants=fav_restaurants,
+        fav_items=fav_items,
+        payments=payments,
+        orders=orders[:10],
+    )
+
+
+@auth_bp.post("/addresses/add")
+@customer_required
+def add_address_route():
+    """Add a saved delivery address (used from Customer Dashboard or Checkout)."""
+    payload = request.get_json(silent=True) or dict(request.form)
+    is_json = request.is_json or "application/json" in request.headers.get("Accept", "")
+    repos = current_app.extensions["repos"]
+    try:
+        updated = add_customer_address(
+            repos.users,
+            session["user_id"],
+            label=payload.get("label"),
+            address=payload.get("address") or payload.get("new_address"),
+            make_default=bool(payload.get("make_default") in (True, "on", "true", "1")),
+        )
+        if is_json:
+            return jsonify({"saved_addresses": updated["saved_addresses"], "default_address": updated["address"]}), 200
+        flash("Delivery address added.", "success")
+    except ValueError as exc:
+        if is_json:
+            return jsonify({"error": str(exc)}), 400
+        flash(str(exc), "danger")
+    return redirect(
+        request.form.get("return_to")
+        if is_safe_redirect_url(request.form.get("return_to"))
+        else url_for("auth.profile")
+    )
+
+
+@auth_bp.post("/addresses/<address_id>/edit")
+@customer_required
+def edit_address_route(address_id: str):
+    """Edit an existing saved delivery address from Profile or Checkout."""
+    payload = request.get_json(silent=True) or dict(request.form)
+    is_json = request.is_json or "application/json" in request.headers.get("Accept", "")
+    repos = current_app.extensions["repos"]
+    try:
+        updated = update_customer_address(
+            repos.users,
+            session["user_id"],
+            address_id,
+            label=payload.get("label"),
+            address=payload.get("address") or payload.get("new_address"),
+            make_default=bool(payload.get("make_default") in (True, "on", "true", "1")),
+        )
+        if is_json:
+            return jsonify({"saved_addresses": updated["saved_addresses"], "default_address": updated["address"]}), 200
+        flash("Delivery address updated.", "success")
+    except ValueError as exc:
+        if is_json:
+            return jsonify({"error": str(exc)}), 400
+        flash(str(exc), "danger")
+    return redirect(
+        request.form.get("return_to")
+        if is_safe_redirect_url(request.form.get("return_to"))
+        else url_for("auth.profile")
+    )
+
+
+@auth_bp.post("/addresses/<address_id>/default")
+@customer_required
+def set_default_address(address_id: str):
+    """Mark a saved address as default for checkout."""
+    repos = current_app.extensions["repos"]
+    try:
+        set_default_customer_address(repos.users, session["user_id"], address_id)
+        flash("Default delivery address updated.", "success")
+    except ValueError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("auth.profile"))
+
+
+@auth_bp.post("/addresses/<address_id>/delete")
+@customer_required
+def delete_address(address_id: str):
+    """Remove a saved address."""
+    repos = current_app.extensions["repos"]
+    try:
+        delete_customer_address(repos.users, session["user_id"], address_id)
+        flash("Saved address removed.", "info")
+    except ValueError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("auth.profile"))
+
+
+@auth_bp.post("/favorites/toggle")
+@customer_required
+def toggle_favorite_route():
+    """JSON or form endpoint to bookmark/unbookmark a restaurant or food item."""
+    payload = request.get_json(silent=True) or dict(request.form)
+    kind = str(payload.get("kind", "")).strip().lower()
+    target_id = str(payload.get("target_id", "")).strip()
+    if kind not in {"restaurant", "item"} or not target_id:
+        return jsonify({"error": "Invalid favorite request."}), 400
+
+    repos = current_app.extensions["repos"]
+    if kind == "restaurant" and repos.restaurants.get_restaurant_by_id(target_id) is None:
+        return jsonify({"error": "Restaurant not found."}), 404
+    if kind == "item" and repos.food_items.get_food_item_by_id(target_id) is None:
+        return jsonify({"error": "Food item not found."}), 404
+
+    added, updated_user = toggle_customer_favorite(
+        repos.users, session["user_id"], kind=kind, target_id=target_id
+    )
+    if request.is_json or request.headers.get("Accept", "").startswith("application/json"):
+        return (
+            jsonify(
+                {
+                    "favorited": added,
+                    "kind": kind,
+                    "target_id": target_id,
+                    "message": "Added to favorites." if added else "Removed from favorites.",
+                    "total_favorites": len(updated_user["favorite_restaurants"])
+                    + len(updated_user["favorite_items"]),
+                }
+            ),
+            200,
+        )
+    flash("Added to favorites." if added else "Removed from favorites.", "info")
+    return redirect(request.referrer or url_for("auth.profile"))
